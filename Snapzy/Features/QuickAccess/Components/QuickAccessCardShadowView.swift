@@ -32,11 +32,15 @@ struct QuickAccessCardShadowView: NSViewRepresentable {
   /// Shadow strength. Defaults reproduce the dominant of the prior dual SwiftUI shadows
   /// (`opacity 0.15 / radius 8 / y 4`). The subtle second shadow (`0.08 / r2 / y1`) is
   /// dropped; the card's white stroke overlay already reinforces the boundary.
-  /// Fork: CleanShot X's card casts a deep, soft shadow.
-  var shadowOpacity: Float = 0.42
-  var shadowRadius: CGFloat = 12
-  /// Downward offset (SwiftUI `y: 4`) expressed in the backing layer's coordinate space.
-  var shadowOffsetY: CGFloat = -6
+  /// Fork: CleanShot X's card casts two shadows, fitted to its pixels: a tight
+  /// one below the card and a wide, faint ambient one around it.
+  var shadowOpacity: Float = 0.4
+  var shadowRadius: CGFloat = 10
+  /// Downward offset (SwiftUI `y: 8`) expressed in the backing layer's coordinate space.
+  var shadowOffsetY: CGFloat = -8
+  var ambientOpacity: Float = 0.25
+  var ambientRadius: CGFloat = 30
+  var ambientOffsetY: CGFloat = -3
 
   func makeNSView(context: Context) -> ShadowHostView {
     let view = ShadowHostView()
@@ -51,6 +55,7 @@ struct QuickAccessCardShadowView: NSViewRepresentable {
       layer.shadowOffset = CGSize(width: 0, height: shadowOffsetY)
       // Rasterize the (static) shadow so blur is computed once, then GPU-composited.
       layer.shouldRasterize = true
+      view.applyAmbient(opacity: ambientOpacity, radius: ambientRadius, offsetY: ambientOffsetY)
     }
     return view
   }
@@ -62,6 +67,7 @@ struct QuickAccessCardShadowView: NSViewRepresentable {
       layer.shadowRadius = shadowRadius
       layer.shadowOffset = CGSize(width: 0, height: shadowOffsetY)
     }
+    nsView.applyAmbient(opacity: ambientOpacity, radius: ambientRadius, offsetY: ambientOffsetY)
     nsView.refreshShadowPath()
   }
 }
@@ -73,6 +79,20 @@ final class ShadowHostView: NSView {
 
   private var lastBounds: CGRect = .zero
   private var lastScale: CGFloat = 0
+  /// Casts the wide ambient shadow; the view's own layer casts the tight one.
+  private let ambientLayer = CALayer()
+
+  func applyAmbient(opacity: Float, radius: CGFloat, offsetY: CGFloat) {
+    guard let layer else { return }
+    if ambientLayer.superlayer !== layer {
+      ambientLayer.masksToBounds = false
+      ambientLayer.shadowColor = NSColor.black.cgColor
+      layer.insertSublayer(ambientLayer, at: 0)
+    }
+    ambientLayer.shadowOpacity = opacity
+    ambientLayer.shadowRadius = radius
+    ambientLayer.shadowOffset = CGSize(width: 0, height: offsetY)
+  }
 
   // Bottom-left origin (AppKit default). The shadow offset direction relies on this:
   // in a non-flipped backing layer, `shadowOffset.height = -4` renders downward, matching
@@ -106,12 +126,18 @@ final class ShadowHostView: NSView {
     lastScale = scale
 
     layer.rasterizationScale = scale
-    layer.shadowPath = CGPath(
+    let path = CGPath(
       roundedRect: bounds,
       cornerWidth: cornerRadius,
       cornerHeight: cornerRadius,
       transform: nil
     )
+    layer.shadowPath = path
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    ambientLayer.frame = bounds
+    ambientLayer.shadowPath = path
+    CATransaction.commit()
   }
 
   // The card content above owns all interaction; the shadow must never grab clicks.

@@ -44,25 +44,21 @@ enum QuickAccessLayout {
   /// Drag-out image width as a share of the card width.
   static let dragImageWidthRatio: CGFloat = 0.76
 
-  /// Padding around the card stack, room for the card shadow (radius 12 + y-offset 6).
-  /// With the panel's 16 pt screen margin the card sits 40 pt from the screen edge,
-  /// where CleanShot X puts it.
-  static let containerPadding: CGFloat = 24
+  /// Padding around the card stack, room for the card's two shadows (the ambient
+  /// one blurs 30 pt).
+  static let containerPadding: CGFloat = 32
 
-  // MARK: - Depth Stacking (CleanShot X style)
+  /// Fork: where CleanShot X puts the card: 40 pt from the side of the screen and
+  /// 21 pt from the top or bottom of the visible frame (above the Dock).
+  static let cardScreenMarginX: CGFloat = 40
+  static let cardScreenMarginY: CGFloat = 21
 
-  /// Scale reduction per card in stack (each card 5% smaller than previous)
-  static let depthScaleStep: CGFloat = 0.05
+  /// The panel's offset from the visible frame, so the card lands on those margins.
+  /// Negative vertically: the transparent shadow room may overlap the Dock.
+  static let panelScreenInsetX: CGFloat = cardScreenMarginX - containerPadding
+  static let panelScreenInsetY: CGFloat = cardScreenMarginY - containerPadding
 
-  /// Vertical offset per card in stack (cards stack upward)
-  static let depthOffsetStep: CGFloat = -8
-
-  /// Parallax push distance when hovering a card
-  static let depthParallaxPush: CGFloat = 4
-
-  /// Opacity of the oldest (bottom) card in stack
-  static let maxDepthOpacity: CGFloat = 0.7
-
-  /// Scale increase when card is hovered
-  static let hoverScaleBoost: CGFloat = 1.02
+  /// Fork: CleanShot X slides each new card in from 24 pt toward the screen edge
+  /// while it fades in, with a small overshoot.
+  static let entranceOffset: CGFloat = 24
 }

@@ -47,8 +47,11 @@ struct QuickAccessStackView: View {
       )
     case .slide:
       let edge: Edge = manager.position.isLeftSide ? .leading : .trailing
+      // Fork: CleanShot X brings a new card in from 24 pt toward the edge (not from
+      // off screen) and slides a closed card out to the edge.
+      let entrance = QuickAccessLayout.entranceOffset * (manager.position.isLeftSide ? -1 : 1)
       return .asymmetric(
-        insertion: .move(edge: edge).combined(with: .opacity),
+        insertion: .offset(x: entrance).combined(with: .opacity),
         removal: .move(edge: edge).combined(with: .opacity)
       )
     }

@@ -31,6 +31,32 @@ enum QuickAccessPosition: String, CaseIterable, Codable {
     }
   }
 
+  /// Origin of the Quick Access panel, so its card sits where CleanShot X puts it:
+  /// `cardScreenMarginX` from the side and `cardScreenMarginY` from the top or
+  /// bottom of the visible frame.
+  func panelOrigin(for size: CGSize, on screen: NSScreen) -> CGPoint {
+    panelOrigin(for: size, in: screen.visibleFrame)
+  }
+
+  func panelOrigin(for size: CGSize, in frame: CGRect) -> CGPoint {
+    let insetX = QuickAccessLayout.panelScreenInsetX
+    let insetY = QuickAccessLayout.panelScreenInsetY
+    let x = isLeftSide ? frame.minX + insetX : frame.maxX - size.width - insetX
+    let y = isTopSide ? frame.maxY - size.height - insetY : frame.minY + insetY
+    return CGPoint(x: x, y: y)
+  }
+
+  /// Where the panel starts its entrance: `entranceOffset` toward the screen edge.
+  func panelEntranceOrigin(for size: CGSize, on screen: NSScreen) -> CGPoint {
+    let origin = panelOrigin(for: size, on: screen)
+    let offset = QuickAccessLayout.entranceOffset
+    return CGPoint(x: origin.x + (isLeftSide ? -offset : offset), y: origin.y)
+  }
+
+  var isTopSide: Bool {
+    self == .topLeft || self == .topRight
+  }
+
   /// Display name for UI
   var displayName: String {
     switch self {

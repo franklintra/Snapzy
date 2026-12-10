@@ -5,6 +5,7 @@
 //  Shared animation constants for QuickAccess panel - CleanShot X inspired
 //
 
+import QuartzCore
 import SwiftUI
 
 /// Centralized animation definitions for QuickAccess feature
@@ -18,16 +19,21 @@ enum QuickAccessAnimations {
   /// Panel slide-out to corner
   static let panelExit = Animation.easeIn(duration: 0.25)
 
-  /// Panel enter duration for NSAnimationContext
-  static let panelEnterDuration: TimeInterval = 0.4
+  /// Panel enter duration for NSAnimationContext. Fork: CleanShot X's card settles
+  /// in about 0.3 s.
+  static let panelEnterDuration: TimeInterval = 0.3
+
+  /// Fork: ease-out with about 10 % overshoot, like CleanShot X's card entrance.
+  static let panelEnterTiming = CAMediaTimingFunction(controlPoints: 0.2, 1.4, 0.45, 1.0)
 
   /// Panel exit duration for NSAnimationContext
   static let panelExitDuration: TimeInterval = 0.25
 
   // MARK: - Card Animations
 
-  /// Card insertion animation — smooth easeOut to avoid bouncy repositioning
-  static let cardInsert = Animation.easeOut(duration: 0.25)
+  /// Card insertion animation. Fork: CleanShot X's new card slides 24 pt and fades
+  /// in with a small overshoot; the cards already shown do not move.
+  static let cardInsert = Animation.spring(response: 0.28, dampingFraction: 0.62)
 
   /// Card removal animation
   static let cardRemove = Animation.spring(response: 0.35, dampingFraction: 0.8)

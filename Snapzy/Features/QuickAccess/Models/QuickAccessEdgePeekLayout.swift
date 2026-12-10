@@ -19,8 +19,8 @@ enum QuickAccessEdgePeekLayout {
   static let hoverVisibleWidth: CGFloat = 44
   /// Room around the card for its drop shadow (matches the stack's padding).
   static let shadowInset: CGFloat = QuickAccessLayout.containerPadding
-  /// Distance from the panel's top/bottom screen edge, matching the panel padding.
-  static let edgePadding: CGFloat = 20
+  /// Distance from the visible frame's top/bottom, matching the stack card.
+  static let edgePadding: CGFloat = QuickAccessLayout.cardScreenMarginY
   /// Vertical gap between cards, matching the card stack.
   static let spacing: CGFloat = QuickAccessLayout.cardSpacing
   /// Share of each card that must stay uncovered when the column has to overlap.

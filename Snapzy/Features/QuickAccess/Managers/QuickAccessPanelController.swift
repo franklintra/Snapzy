@@ -37,7 +37,7 @@ final class QuickAccessPanelController {
   private var panel: QuickAccessPanel?
   var window: NSWindow? { panel }
   private var position: QuickAccessPosition = .bottomRight
-  private let padding: CGFloat = 16
+  private let padding: CGFloat = 16  // Only for the off-screen exit origin.
   /// Non-nil while an enter/exit animation is running. Cleared by the guarded
   /// transition finish — never trusted to clear on its own (see `runTransition`).
   private var activeTransition: PanelTransition?
@@ -71,7 +71,7 @@ final class QuickAccessPanelController {
 
     let screen = ScreenUtility.activeScreen()
     screenAnchor.anchor(to: screen)
-    let targetOrigin = position.calculateOrigin(for: size, on: screen, padding: padding)
+    let targetOrigin = position.panelOrigin(for: size, on: screen)
     let targetFrame = NSRect(origin: targetOrigin, size: size)
 
     let panel = QuickAccessPanel(contentRect: targetFrame)
@@ -115,7 +115,7 @@ final class QuickAccessPanelController {
     activeTransition = nil
 
     guard !reduceMotion else {
-      let origin = position.calculateOrigin(for: size, on: screen, padding: padding)
+      let origin = position.panelOrigin(for: size, on: screen)
       panel.setFrame(NSRect(origin: origin, size: size), display: true)
       panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
       return
@@ -128,21 +128,22 @@ final class QuickAccessPanelController {
 
   /// Park the panel off the edge of `screen` and slide it into its corner.
   private func slideIn(_ panel: QuickAccessPanel, onto screen: NSScreen, size: CGSize) {
-    let targetOrigin = position.calculateOrigin(for: size, on: screen, padding: padding)
-    let offscreenOrigin = position.offscreenOrigin(for: size, on: screen, padding: padding)
+    let targetOrigin = position.panelOrigin(for: size, on: screen)
+    // Fork: CleanShot X does not fly the card in from off screen. It starts 24 pt
+    // toward the edge, fades in and settles with a small overshoot.
+    let startOrigin = position.panelEntranceOrigin(for: size, on: screen)
 
-    panel.setFrame(NSRect(origin: offscreenOrigin, size: size), display: false)
-    panel.alphaValue = 1
+    panel.setFrame(NSRect(origin: startOrigin, size: size), display: false)
+    panel.alphaValue = 0
     panel.orderFrontRegardless()
 
     runTransition(
       .entering,
       duration: QuickAccessAnimations.panelEnterDuration,
       animations: { context in
-        context.timingFunction = CAMediaTimingFunction(
-          controlPoints: 0.22, 1.0, 0.36, 1.0  // Custom spring-like curve
-        )
+        context.timingFunction = QuickAccessAnimations.panelEnterTiming
         panel.animator().setFrame(NSRect(origin: targetOrigin, size: size), display: true)
+        panel.animator().alphaValue = 1
       },
       completion: { [weak self] in
         panel.updatePassthroughRegion(
@@ -177,7 +178,7 @@ final class QuickAccessPanelController {
   /// Resize panel and reposition instantly to avoid fighting SwiftUI card animations
   func updateSize(_ size: CGSize) {
     guard let panel = panel, !isAnimating else { return }
-    let origin = position.calculateOrigin(for: size, on: screenAnchor.screen, padding: padding)
+    let origin = position.panelOrigin(for: size, on: screenAnchor.screen)
     let targetFrame = NSRect(origin: origin, size: size)
     panel.setFrame(targetFrame, display: true, animate: false)
     panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
@@ -222,10 +223,10 @@ final class QuickAccessPanelController {
     } else {
       // Slide-out to off-screen, on the display the panel actually lives on
       let size = panel.frame.size
-      let offscreenOrigin = position.offscreenOrigin(
-        for: size,
-        on: screenAnchor.screen,
-        padding: padding
+      // Slide straight sideways: keep the panel's height on screen.
+      let offscreenOrigin = CGPoint(
+        x: position.offscreenOrigin(for: size, on: screenAnchor.screen, padding: padding).x,
+        y: panel.frame.origin.y
       )
       let offscreenFrame = NSRect(origin: offscreenOrigin, size: size)
 
@@ -267,7 +268,7 @@ final class QuickAccessPanelController {
   private func repositionPanel() {
     guard let panel = panel, !isAnimating else { return }
     let size = panel.frame.size
-    let origin = position.calculateOrigin(for: size, on: screenAnchor.screen, padding: padding)
+    let origin = position.panelOrigin(for: size, on: screenAnchor.screen)
 
     if reduceMotion {
       panel.setFrameOrigin(origin)

@@ -129,7 +129,7 @@ final class QuickAccessPanelControllerTests: XCTestCase {
     // Assert against the anchored screen, not the live cursor screen: on a
     // multi-display Mac the cursor can resolve elsewhere by assert time.
     let screen = try XCTUnwrap(controller?.anchoredScreen)
-    let expected = QuickAccessPosition.bottomRight.calculateOrigin(for: size, on: screen)
+    let expected = QuickAccessPosition.bottomRight.panelOrigin(for: size, on: screen)
     let origin = try XCTUnwrap(controller?.window?.frame.origin)
     XCTAssertEqual(origin.x, expected.x, accuracy: 1)
     XCTAssertEqual(origin.y, expected.y, accuracy: 1)

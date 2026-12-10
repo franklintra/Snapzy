@@ -68,6 +68,7 @@ final class QuickAccessPanel: NSPanel {
 
   func containsInteractivePoint(_ screenPoint: NSPoint) -> Bool {
     guard visibleItemCount > 0 else { return false }
+    if Self.isOutsideVisibleFrame(screenPoint, of: screen) { return false }
 
     let activeHeight = Self.interactiveContentHeight(
       itemCount: visibleItemCount,
@@ -100,6 +101,9 @@ final class QuickAccessPanel: NSPanel {
   /// Only a pointer moving straight down out of the empty area still needs a flip.
   func shouldPassMouseThrough(at screenPoint: NSPoint) -> Bool {
     guard visibleItemCount > 0 else { return true }
+    // The shadow room under the bottom card overlaps the Dock (CleanShot X puts the
+    // card 21 pt above it): never take the Dock's clicks.
+    if Self.isOutsideVisibleFrame(screenPoint, of: screen) { return true }
 
     let cardsTop = frame.minY + Self.interactiveContentHeight(
       itemCount: visibleItemCount,
@@ -107,6 +111,11 @@ final class QuickAccessPanel: NSPanel {
       panelHeight: frame.height
     )
     return screenPoint.y >= cardsTop
+  }
+
+  static func isOutsideVisibleFrame(_ point: NSPoint, of screen: NSScreen?) -> Bool {
+    guard let visible = screen?.visibleFrame else { return false }
+    return point.y < visible.minY || point.y > visible.maxY
   }
 
   static func interactiveContentHeight(itemCount: Int, scale: CGFloat, panelHeight: CGFloat) -> CGFloat {
