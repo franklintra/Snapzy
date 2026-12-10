@@ -135,6 +135,9 @@ enum PreferencesKeys {
   static let annotateFavoriteColors = "annotate.favoriteColors.v1"
   static let ocrSuccessNotificationEnabled = "ocr.successNotificationEnabled"
   static let ocrLinkDetectionEnabled = "ocr.linkDetectionEnabled"
+  /// Fork: keep line breaks in text copied by Capture Text (default true, like upstream).
+  /// CleanShot X's "Keep line breaks" setting; Capture Text without line breaks ignores it.
+  static let ocrKeepLineBreaks = "ocr.keepLineBreaks"
   static let ocrSelectedModel = "ocr.selectedModel"
   static let ocrCustomModels = "ocr.customModels"
   /// Snip to Translate target language (BCP-47). Unset = ask on first use.

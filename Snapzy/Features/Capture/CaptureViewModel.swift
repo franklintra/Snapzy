@@ -2617,6 +2617,11 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     runTextCapture(purpose: .copyText)
   }
 
+  /// Fork: Shift + Cmd + 0. Same as `captureOCR()`, but the copied text never keeps line breaks.
+  func captureOCRWithoutLineBreaks() {
+    runTextCapture(purpose: .copyTextWithoutLineBreaks)
+  }
+
   /// Snip to Translate: same selection, capture and OCR as `captureOCR()`, but the
   /// recognized text opens the translation card instead of going to the clipboard.
   func captureTranslate() {
@@ -2630,6 +2635,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
 
   private enum TextCapturePurpose: String {
     case copyText
+    case copyTextWithoutLineBreaks
     case translate
   }
 
@@ -2793,7 +2799,11 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
               async let textOutcomeTask = self.recognizeOCRText(in: image)
               let (qrResult, textOutcome) = await (qrResultTask, textOutcomeTask)
               slowNotice.stop()
-              let recognizedText = textOutcome.text
+              let recognizedText = OCRLineJoiner.apply(
+                to: textOutcome.text,
+                keepLineBreaks: purpose == .translate
+                  || (purpose == .copyText && OCRLineJoiner.keepsLineBreaksByDefault)
+              )
               let processingDuration = CFAbsoluteTimeGetCurrent() - processingStartTime
               let processingDurationMs = Self.elapsedMilliseconds(since: processingStartTime)
               let totalDurationMs = Self.elapsedMilliseconds(since: operationStartTime)

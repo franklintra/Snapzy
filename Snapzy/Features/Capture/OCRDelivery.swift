@@ -24,6 +24,27 @@ enum OCRTextOutcome {
   }
 }
 
+/// Fork: joins recognized lines into one line, like CleanShot X with "Keep line breaks" off.
+nonisolated enum OCRLineJoiner {
+  static var keepsLineBreaksByDefault: Bool {
+    UserDefaults.standard.object(forKey: PreferencesKeys.ocrKeepLineBreaks) as? Bool ?? true
+  }
+
+  static func apply(to text: String?, keepLineBreaks: Bool) -> String? {
+    guard let text, !keepLineBreaks else { return text }
+    return join(text)
+  }
+
+  /// Each line is trimmed and lines are joined with one space; empty lines are dropped.
+  static func join(_ text: String) -> String {
+    text
+      .components(separatedBy: .newlines)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+      .joined(separator: " ")
+  }
+}
+
 /// Rules for results that arrive after the user has likely moved on.
 nonisolated enum OCRDeliveryPolicy {
   /// Recognition running longer than this is announced as slow.

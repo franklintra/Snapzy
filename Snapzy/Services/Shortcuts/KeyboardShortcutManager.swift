@@ -1708,6 +1708,7 @@ final class KeyboardShortcutManager {
       actionName = "translate"
       action = .captureTranslate
     default:
+      if ForkExtraShortcuts.handle(id: id, delegate: delegate) { return }
       guard let automationID = automationIDsByHotkeyID[id] else { return }
       actionName = "automation:\(automationID.uuidString.prefix(8))"
       action = .runAutomation(automationID)
@@ -1725,7 +1726,10 @@ final class KeyboardShortcutManager {
 
   private func registerShortcuts() {
     guard shouldRegisterShortcuts else { return }
-    defer { registerAutomationShortcuts() }
+    defer {
+      registerAutomationShortcuts()
+      ForkExtraShortcuts.register()
+    }
 
     registerShortcutIfNeeded(
       kind: .fullscreen,
@@ -2105,6 +2109,7 @@ final class KeyboardShortcutManager {
   }
 
   private func unregisterAllShortcuts() {
+    ForkExtraShortcuts.unregister()
     for ref in automationHotkeyRefs {
       UnregisterEventHotKey(ref)
     }
