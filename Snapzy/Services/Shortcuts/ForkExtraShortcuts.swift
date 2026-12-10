@@ -62,7 +62,7 @@ enum ForkExtraShortcuts {
   static func handle(id: UInt32, delegate: KeyboardShortcutDelegate?) -> Bool {
     guard id == ocrWithoutLineBreaksHotkeyID.id else { return false }
     DiagnosticLogger.shared.log(.info, .action, "Shortcut triggered: ocr-without-line-breaks")
-    guard let viewModel = delegate as? CaptureViewModel else {
+    guard let viewModel = delegate as? ScreenCaptureViewModel else {
       DiagnosticLogger.shared.log(.warning, .action, "Shortcut ocr-without-line-breaks ignored: no capture view model")
       return true
     }
