@@ -125,6 +125,7 @@ private struct AnnotateToolbarContent: View, Equatable {
 
   private var captureToolsGroup: some View {
     HStack(spacing: 4) {
+      // Fork: CleanShot X shows crop and background as separate light pills.
       ToolbarButton(
         icon: "crop",
         isSelected: snapshot.selectedTool == .crop,
@@ -133,15 +134,17 @@ private struct AnnotateToolbarContent: View, Equatable {
         state.beginCropInteraction()
       }
       .help(L10n.AnnotateUI.crop)
+      .annotateRestingPill()
 
       ToolbarButton(
-        icon: "sidebar.left",
+        icon: "photo.artframe",
         isSelected: snapshot.showSidebar,
         activeGlassTint: nil
       ) {
         state.toggleSidebarVisibility()
       }
       .help(L10n.AnnotateUI.toggleSidebar)
+      .annotateRestingPill()
 
       ToolbarDivider()
 
@@ -218,10 +221,12 @@ private struct AnnotateToolbarContent: View, Equatable {
 
   @ViewBuilder
   private func annotationToolButton(for tool: AnnotationToolType) -> some View {
+    // Fork: the active tool is a solid accent capsule with a white glyph, as in CleanShot X.
     ToolbarButton(
       icon: tool.icon,
       isSelected: snapshot.selectedTool == tool,
-      activeGlassTint: nil
+      activeGlassTint: .accentColor,
+      selectedForegroundColor: .white
     ) {
       state.activateTool(tool)
     }
@@ -365,6 +370,8 @@ enum AnnotateToolbarCollapsibleItem: Hashable, Identifiable {
 enum AnnotateToolbarCollapseLayout {
   static let itemSpacing: CGFloat = 4
   static let backgroundCutoutLeadingPadding: CGFloat = 2
+  /// Inset of the grey tool capsule on each side.
+  static let groupPadding: CGFloat = 3
 
   private static let button = ControlMetrics.toolbarButton
   /// `ToolbarButton` with `showsMenuIndicator`: glyph (button - 4) + leading 2 + chevron + trailing 4.
@@ -378,7 +385,7 @@ enum AnnotateToolbarCollapseLayout {
   static func visibleCount(items: [AnnotateToolbarCollapsibleItem], availableWidth: CGFloat) -> Int {
     func rowWidth(_ count: Int, withOverflow: Bool) -> CGFloat {
       // Selection button is always shown.
-      var width = button + trailingGroups
+      var width = button + trailingGroups + groupPadding * 2
       for item in items.prefix(count) {
         width += itemSpacing + button
         if item == .backgroundCutout { width += backgroundCutoutLeadingPadding }
@@ -451,6 +458,10 @@ private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing
                 .help(L10n.Common.more)
             }
           }
+          // Fork: CleanShot X groups its drawing tools in one grey capsule.
+          .padding(.horizontal, AnnotateToolbarCollapseLayout.groupPadding)
+          .padding(.vertical, 2)
+          .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.07)))
 
           ToolbarDivider()
 
@@ -562,5 +573,21 @@ private struct AnnotateToolbarOverflowButton: View {
       menuItem.image = NSImage(systemSymbolName: "photo.badge.plus", accessibilityDescription: nil)
       return menuItem
     }
+  }
+}
+
+
+// MARK: - CleanShot-style chrome
+
+extension View {
+  /// A light pill behind a standalone toolbar button, like CleanShot X's crop and background
+  /// buttons. The button's own glass still shows on hover and when active.
+  func annotateRestingPill() -> some View {
+    padding(.horizontal, 3)
+      .background(
+        Capsule(style: .continuous)
+          .fill(Color(nsColor: .controlBackgroundColor))
+          .shadow(color: .black.opacity(0.14), radius: 0.5, y: 0.5)
+      )
   }
 }

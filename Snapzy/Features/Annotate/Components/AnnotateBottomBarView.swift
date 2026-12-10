@@ -414,18 +414,40 @@ struct AnnotateBottomBarView: View {
     let copyAndCloseShortcut = annotateShortcutManager.isActionShortcutEnabled(for: .copyAndClose)
       ? annotateShortcutManager.copyAndCloseShortcut?.displayString : nil
 
-    return HStack(spacing: 12) {
+    return HStack(spacing: 8) {
       BottomBarButton(
         icon: "plus.rectangle.on.rectangle",
         tooltip: L10n.AnnotateUI.newWindow
       ) {
         AnnotateManager.shared.openEmptyAnnotation()
       }
+      .annotateRestingPill()
 
       BottomBarButton(icon: "square.and.arrow.up", tooltip: L10n.Common.share) {
         share()
       }
+      .annotateRestingPill()
 
+      BottomBarButton(
+        icon: state.isPinned ? "pin.fill" : "pin",
+        tooltip: tooltipText(
+          state.isPinned ? L10n.AnnotateUI.unpinWindow : L10n.AnnotateUI.pinWindow,
+          shortcut: togglePinShortcut
+        )
+      ) {
+        pin()
+      }
+      .annotateRestingPill()
+
+      BottomBarButton(
+        icon: "doc.on.doc",
+        tooltip: tooltipText(L10n.AnnotateUI.copyToClipboard, shortcut: copyAndCloseShortcut)
+      ) {
+        copyToClipboard()
+      }
+      .annotateRestingPill()
+
+      // Fork: CleanShot X puts the cloud upload after copy.
       // Cloud upload button
       if showCloudButton {
         // needsReUpload: true when output changed in current session OR was changed since last upload
@@ -446,29 +468,14 @@ struct AnnotateBottomBarView: View {
             handleCloudUpload()
           }
         }
+        .annotateRestingPill()
         .disabled(isCloudUploading || alreadyUploaded)
-      }
-
-      BottomBarButton(
-        icon: state.isPinned ? "pin.fill" : "pin",
-        tooltip: tooltipText(
-          state.isPinned ? L10n.AnnotateUI.unpinWindow : L10n.AnnotateUI.pinWindow,
-          shortcut: togglePinShortcut
-        )
-      ) {
-        pin()
-      }
-
-      BottomBarButton(
-        icon: "doc.on.doc",
-        tooltip: tooltipText(L10n.AnnotateUI.copyToClipboard, shortcut: copyAndCloseShortcut)
-      ) {
-        copyToClipboard()
       }
 
       BottomBarButton(icon: "trash", tooltip: L10n.Common.deleteAction) {
         confirmAndDeleteImage()
       }
+      .annotateRestingPill()
       .disabled(state.sourceURL == nil)
     }
     // One effect container for the whole row: the glass is evaluated in a single pass instead of

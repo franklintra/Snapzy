@@ -34,9 +34,13 @@ nonisolated enum AnnotationToolType: String, CaseIterable, Identifiable {
   /// Annotation tools that create or edit drawable items on the image canvas.
   /// Shared by the full Annotate window and inline area-annotate overlay so the
   /// two surfaces stay in sync when tools are added.
+  ///
+  /// Fork: the first eleven follow CleanShot X's toolbar order (rectangle, filled
+  /// rectangle, ellipse, line, arrow, text, pixelate, highlight, counter, pencil,
+  /// marker); Snapzy's extra tools come after them.
   static let drawableTools: [AnnotationToolType] = [
-    .rectangle, .filledRectangle, .oval, .arrow, .line, .text, .highlighter,
-    .blur, .spotlight, .counter, .stamp, .measure, .magnifier, .watermark, .pencil
+    .rectangle, .filledRectangle, .oval, .line, .arrow, .text, .blur,
+    .spotlight, .counter, .pencil, .highlighter, .stamp, .measure, .magnifier, .watermark
   ]
 
   static let inlineAnnotateTools: [AnnotationToolType] = [.selection] + drawableTools
@@ -56,16 +60,16 @@ nonisolated enum AnnotationToolType: String, CaseIterable, Identifiable {
     case .selection: return "cursorarrow"
     case .crop: return "crop"
     case .cutOut: return "scissors"
-    case .rectangle: return "rectangle"
-    case .filledRectangle: return "rectangle.fill"
+    case .rectangle: return "square"
+    case .filledRectangle: return "square.fill"
     case .oval: return "circle"
-    case .arrow: return "arrow.up.right"
+    case .arrow: return "arrow.down.left"
     case .line: return "line.diagonal"
-    case .text: return "character.textbox"
+    case .text: return "character"
     case .highlighter: return "highlighter"
-    case .blur: return "eye.slash"
-    case .spotlight: return "viewfinder"
-    case .counter: return "list.number"
+    case .blur: return "checkerboard.rectangle"
+    case .spotlight: return "rectangle.inset.filled"
+    case .counter: return "1.circle.fill"
     case .watermark: return "seal"
     case .pencil: return "pencil"
     case .measure: return "ruler"

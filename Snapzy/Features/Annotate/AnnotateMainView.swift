@@ -18,14 +18,17 @@ struct AnnotateMainView: View {
     VStack(spacing: 0) {
       // Hide toolbar in preview mode
       if state.editorMode != .preview {
+        // Fork: CleanShot X's bars are a light grey band with white controls on it.
         AnnotateToolbarView(state: state)
           .padding(.top, 0) // Add top padding for traffic lights
+          .background(Color(nsColor: .windowBackgroundColor))
 
         Divider()
           .background(Color(nsColor: .separatorColor))
 
         AnnotateQuickPropertiesBar(state: state)
           .frame(height: quickPropertiesBarHeight)
+          .background(Color(nsColor: .windowBackgroundColor))
 
         Divider()
           .background(Color(nsColor: .separatorColor))
@@ -53,6 +56,7 @@ struct AnnotateMainView: View {
         .background(Color(nsColor: .separatorColor))
 
       AnnotateBottomBarView(state: state, eventRouter: eventRouter)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
     .preferredColorScheme(themeManager.systemAppearance)
     .ignoresSafeArea(.all, edges: .top) // Extend background behind title bar
