@@ -79,6 +79,19 @@ final class RecordingConfigurationTests: XCTestCase {
     XCTAssertEqual(RecordingToolbarPreferences.outputMode(defaults: defaults), .video)
   }
 
+  func testRecordingToolbarPlacement_centersPanelWhenItFitsInSelection() {
+    let size = CGSize(width: 350, height: 300)
+    let rect = CGRect(x: 100, y: 100, width: 800, height: 600)
+    let origin = RecordingToolbarPlacement.centeredOrigin(toolbarSize: size, anchorRect: rect)
+    XCTAssertEqual(origin, CGPoint(x: 325, y: 250))
+  }
+
+  func testRecordingToolbarPlacement_doesNotCenterPanelInSmallSelection() {
+    let size = CGSize(width: 350, height: 300)
+    let rect = CGRect(x: 100, y: 100, width: 380, height: 600)
+    XCTAssertNil(RecordingToolbarPlacement.centeredOrigin(toolbarSize: size, anchorRect: rect))
+  }
+
   func testRecordingToolbarPlacement_usesOutsideGapWhenBelowSelectionFits() {
     let toolbarSize = CGSize(width: 240, height: 44)
     let screenFrame = CGRect(x: 0, y: 0, width: 1200, height: 900)
