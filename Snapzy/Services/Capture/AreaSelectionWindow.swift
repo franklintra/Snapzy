@@ -4064,7 +4064,7 @@ final class AreaSelectionOverlayView: NSView {
 
   private func updateSizeIndicator(for rect: CGRect, measuredSize: CGSize? = nil) {
     let displayedSize = measuredSize ?? rect.size
-    let sizeText = "\(Int(displayedSize.width))\n\(Int(displayedSize.height))"
+    let sizeText = "\(Int(displayedSize.width)) × \(Int(displayedSize.height))"
     let attributes = coordinateTextAttributes
     let textSize: CGSize
     // Assigning `CATextLayer.string` re-rasterizes the text even when unchanged, and
@@ -4095,7 +4095,10 @@ final class AreaSelectionOverlayView: NSView {
     }
 
     updateTextLayerScales()
-    sizeIndicatorBackgroundLayer.frame = textRect.insetBy(dx: -4, dy: -2)
+    sizeIndicatorBackgroundLayer.frame = textRect.insetBy(
+      dx: -CoordinateBubbleStyle.horizontalInset,
+      dy: -CoordinateBubbleStyle.verticalInset
+    )
     sizeIndicatorBackgroundLayer.isHidden = false
 
     if textChanged {
@@ -4119,7 +4122,7 @@ final class AreaSelectionOverlayView: NSView {
 
     let localX = Int(point.x)
     let localY = Int(bounds.height - point.y)
-    let text = "\(localX)\n\(localY)"
+    let text = "\(localX), \(localY)"
 
     let attributes = coordinateTextAttributes
     let textSize: CGSize
@@ -4149,7 +4152,10 @@ final class AreaSelectionOverlayView: NSView {
     }
 
     updateTextLayerScales()
-    sizeIndicatorBackgroundLayer.frame = textRect.insetBy(dx: -4, dy: -2)
+    sizeIndicatorBackgroundLayer.frame = textRect.insetBy(
+      dx: -CoordinateBubbleStyle.horizontalInset,
+      dy: -CoordinateBubbleStyle.verticalInset
+    )
     sizeIndicatorBackgroundLayer.isHidden = false
 
     if textChanged {

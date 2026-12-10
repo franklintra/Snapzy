@@ -13,15 +13,16 @@
 
 import AppKit
 
+// Fork: CleanShot X shows the size as one line of white text on a dark pill.
 enum CoordinateBubbleStyle {
-  static let font = NSFont.systemFont(ofSize: 10, weight: .medium)
-  static let textColor = NSColor(white: 0.05, alpha: 1.0)
-  static let backgroundColor = NSColor.clear
-  static let cornerRadius: CGFloat = 4
-  static let horizontalInset: CGFloat = 4
-  static let verticalInset: CGFloat = 2
-  static let shadowColor = NSColor.white
-  static let shadowOffset = CGSize(width: 0.5, height: -0.5)
-  static let shadowRadius: CGFloat = 0.1
-  static let shadowOpacity: Float = 1.0
+  static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+  static let textColor = NSColor.white
+  static let backgroundColor = NSColor.black.withAlphaComponent(0.72)
+  static let cornerRadius: CGFloat = 5
+  static let horizontalInset: CGFloat = 6
+  static let verticalInset: CGFloat = 3
+  static let shadowColor = NSColor.black
+  static let shadowOffset = CGSize.zero
+  static let shadowRadius: CGFloat = 0
+  static let shadowOpacity: Float = 0
 }
