@@ -12,6 +12,11 @@ struct HistoryContextMenu: View {
   @ObservedObject private var manager = HistoryFloatingManager.shared
 
   var body: some View {
+    // Opens in the default app for the type (Preview, QuickTime), like CleanShot X.
+    Button(L10n.Common.open) {
+      FileRevealer.openWithDefaultApp(record.fileURL)
+    }
+
     Button(L10n.Common.openInFinder) {
       FileRevealer.reveal([record.fileURL])
     }

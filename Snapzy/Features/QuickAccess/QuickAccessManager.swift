@@ -1228,32 +1228,29 @@ final class QuickAccessManager: ObservableObject {
   }
 
   /// Open screenshot in Finder
-  func openInFinder(id: UUID) {
+  /// Opens the saved capture in the system's default app for its type (Preview,
+  /// QuickTime), like CleanShot X. Not Snapzy's editor, not Finder.
+  func openWithDefaultApp(id: UUID) {
     guard let item = items.first(where: { $0.id == id }) else {
       DiagnosticLogger.shared.log(
         .warning,
         .action,
-        "Quick access reveal in Finder missed item",
+        "Quick access open missed item",
         context: ["itemId": id.uuidString]
       )
       return
     }
 
-    // Capture URL before removal
     let url = item.url
-
-    // Remove immediately - animation starts now
     removeScreenshot(id: id)
-
-    // Async Finder reveal
     DiagnosticLogger.shared.log(
       .info,
       .action,
-      "Quick access reveal in Finder requested",
+      "Quick access open with default app requested",
       context: ["fileName": url.lastPathComponent]
     )
     Task { @MainActor in
-      FileRevealer.reveal([url])
+      FileRevealer.openWithDefaultApp(url)
     }
   }
 

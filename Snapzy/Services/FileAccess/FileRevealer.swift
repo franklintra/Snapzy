@@ -21,4 +21,22 @@ enum FileRevealer {
     defer { accesses.forEach { $0.stop() } }
     NSWorkspace.shared.activateFileViewerSelecting(existing)
   }
+
+  /// Opens a file in the system's default app for its type (Preview for images,
+  /// QuickTime for videos), like CleanShot X's Open.
+  static func openWithDefaultApp(_ url: URL) {
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      DiagnosticLogger.shared.log(.warning, .action, "Open skipped; file missing")
+      return
+    }
+    let access = SandboxFileAccessManager.shared.beginAccessingURL(url)
+    NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+      access.stop()
+      if let error {
+        Task { @MainActor in
+          DiagnosticLogger.shared.logError(.action, error, "Open with default app failed")
+        }
+      }
+    }
+  }
 }

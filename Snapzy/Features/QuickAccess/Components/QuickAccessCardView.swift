@@ -423,7 +423,7 @@ struct QuickAccessCardView: View {
   private func actionIcon(for action: QuickAccessActionKind) -> String {
     switch action {
     case .saveOrOpen:
-      return isTempFile ? "square.and.arrow.down" : "folder"
+      return isTempFile ? "square.and.arrow.down" : "arrow.up.forward.app"
     case .uploadToCloud:
       return cloudActionIcon
     case .pinToScreen:
@@ -537,7 +537,7 @@ struct QuickAccessCardView: View {
     if isTempFile {
       manager.saveItem(id: item.id)
     } else {
-      manager.openInFinder(id: item.id)
+      manager.openWithDefaultApp(id: item.id)
     }
   }
 
