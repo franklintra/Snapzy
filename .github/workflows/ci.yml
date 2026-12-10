@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -55,6 +57,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -66,6 +70,35 @@ jobs:
         # artifact, which makes package resolution fail with
         # "... already exists in file system".
         run: rm -rf "$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+
+      # Fork: keep DerivedData and SwiftPM checkouts between runs, so a
+      # code-only change rebuilds only what changed. Xcode stays pinned above.
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/DerivedData
+            build/SourcePackages
+          key: dd-test-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            dd-test-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
+            dd-test-xcode26.2-${{ github.ref_name }}-
+            dd-test-xcode26.2-
+
+      # A fresh checkout stamps every file with the current time, which makes
+      # Xcode rebuild everything. Backdate unchanged files to before the cached
+      # build and leave only the files changed since then newer than it.
+      - name: Backdate unchanged sources
+        run: |
+          set -euo pipefail
+          stamp=build/DerivedData/.snapzy-cache-sha
+          if [ -f "$stamp" ] && base=$(cat "$stamp") && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git ls-files -z | xargs -0 touch -h -t 200101010000
+            git diff --name-only --diff-filter=d -z "$base" HEAD | while IFS= read -r -d '' f; do touch -h "$f"; done
+            echo "Incremental build from cached $base: $(git diff --name-only --diff-filter=d "$base" HEAD | wc -l | tr -d ' ') changed file(s)"
+          else
+            echo "No usable build cache: full build"
+          fi
 
       - name: Run tests
         # Below the job timeout so a stuck run still fails this step and the
@@ -167,6 +200,7 @@ jobs:
             -scheme Snapzy \
             -destination 'platform=macOS' \
             -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/ci-test.xcresult \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
@@ -185,6 +219,7 @@ jobs:
           fi
 
           tail -20 build/ci-test.log
+          echo "${GITHUB_SHA}" > build/DerivedData/.snapzy-cache-sha
 
       - name: Collect crash reports
         # A test-host abort leaves only "malloc: ..." in the log; the backtrace lives in
@@ -227,6 +262,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -238,6 +275,35 @@ jobs:
         # artifact, which makes package resolution fail with
         # "... already exists in file system".
         run: rm -rf "$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+
+      # Fork: keep DerivedData and SwiftPM checkouts between runs, so a
+      # code-only change rebuilds only what changed. Xcode stays pinned above.
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/DerivedData
+            build/SourcePackages
+          key: dd-release-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            dd-release-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
+            dd-release-xcode26.2-${{ github.ref_name }}-
+            dd-release-xcode26.2-
+
+      # A fresh checkout stamps every file with the current time, which makes
+      # Xcode rebuild everything. Backdate unchanged files to before the cached
+      # build and leave only the files changed since then newer than it.
+      - name: Backdate unchanged sources
+        run: |
+          set -euo pipefail
+          stamp=build/DerivedData/.snapzy-cache-sha
+          if [ -f "$stamp" ] && base=$(cat "$stamp") && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git ls-files -z | xargs -0 touch -h -t 200101010000
+            git diff --name-only --diff-filter=d -z "$base" HEAD | while IFS= read -r -d '' f; do touch -h "$f"; done
+            echo "Incremental build from cached $base: $(git diff --name-only --diff-filter=d "$base" HEAD | wc -l | tr -d ' ') changed file(s)"
+          else
+            echo "No usable build cache: full build"
+          fi
 
       - name: Build Release
         run: |
@@ -258,6 +324,7 @@ jobs:
             -scheme Snapzy \
             -configuration Release \
             -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -282,6 +349,7 @@ jobs:
           fi
 
           tail -20 build/ci-build.log
+          echo "${GITHUB_SHA}" > build/DerivedData/.snapzy-cache-sha
 
       - name: Verify app bundle
         run: |
