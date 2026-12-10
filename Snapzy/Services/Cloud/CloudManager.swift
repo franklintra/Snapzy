@@ -48,6 +48,7 @@ final class CloudManager: ObservableObject {
   }
 
   private func loadState() {
+    Self.applyImmichDefaultIfNeeded(UserDefaults.standard)
     isConfigured = UserDefaults.standard.bool(forKey: PreferencesKeys.cloudConfigured)
     if let typeRaw = UserDefaults.standard.string(forKey: PreferencesKeys.cloudProviderType),
       let type = CloudProviderType(rawValue: typeRaw)
@@ -65,6 +66,21 @@ final class CloudManager: ObservableObject {
         "provider": providerType?.rawValue ?? "none",
       ]
     )
+  }
+
+  /// Fork default: with no cloud destination set up yet, share to Franklin's Immich.
+  /// Runs once; after a reset the user's choice stands.
+  static func applyImmichDefaultIfNeeded(_ defaults: UserDefaults) {
+    guard !defaults.bool(forKey: PreferencesKeys.cloudImmichDefaultApplied) else { return }
+    defaults.set(true, forKey: PreferencesKeys.cloudImmichDefaultApplied)
+    guard !defaults.bool(forKey: PreferencesKeys.cloudConfigured) else { return }
+    defaults.set(CloudProviderType.immich.rawValue, forKey: PreferencesKeys.cloudProviderType)
+    defaults.set("", forKey: PreferencesKeys.cloudBucket)
+    defaults.set("", forKey: PreferencesKeys.cloudRegion)
+    defaults.set(ImmichDefaults.baseURL, forKey: PreferencesKeys.cloudEndpoint)
+    defaults.set(ImmichDefaults.publicBaseURL, forKey: PreferencesKeys.cloudCustomDomain)
+    defaults.set(CloudExpireTime.permanent.rawValue, forKey: PreferencesKeys.cloudExpireTime)
+    defaults.set(true, forKey: PreferencesKeys.cloudConfigured)
   }
 
   // MARK: - Configuration
@@ -85,7 +101,10 @@ final class CloudManager: ObservableObject {
       context: cloudContext(for: config)
     )
 
-    if config.providerType.usesCloudCredentials {
+    // An empty Immich key means "use the login-keychain key"; keep whatever is stored.
+    let skipsEmptyImmichKey = config.providerType == .immich
+      && accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    if config.providerType.usesCloudCredentials && !skipsEmptyImmichKey {
       try saveCredentials(
         for: config,
         accessKey: accessKey,
@@ -96,7 +115,10 @@ final class CloudManager: ObservableObject {
 
     let isGoogle = config.providerType == .googleDrive
     let usesObjectStorage = config.providerType.usesObjectStorage
+    // Immich keeps its API URL in `endpoint` and its public link base in `customDomain`.
+    let keepsURLs = usesObjectStorage || config.providerType == .immich
     let hasNoBucket = config.providerType == .imgbb || config.providerType == .customHTTP
+      || config.providerType == .immich
     let defaults = UserDefaults.standard
     defaults.set(config.providerType.rawValue, forKey: PreferencesKeys.cloudProviderType)
     // Google Drive and custom uploaders have no expiration.
@@ -105,8 +127,8 @@ final class CloudManager: ObservableObject {
 
     defaults.set(finalBucket, forKey: PreferencesKeys.cloudBucket)
     defaults.set(usesObjectStorage ? config.region : "", forKey: PreferencesKeys.cloudRegion)
-    defaults.set(usesObjectStorage ? (config.endpoint ?? "") : "", forKey: PreferencesKeys.cloudEndpoint)
-    defaults.set(usesObjectStorage ? (config.customDomain ?? "") : "", forKey: PreferencesKeys.cloudCustomDomain)
+    defaults.set(keepsURLs ? (config.endpoint ?? "") : "", forKey: PreferencesKeys.cloudEndpoint)
+    defaults.set(keepsURLs ? (config.customDomain ?? "") : "", forKey: PreferencesKeys.cloudCustomDomain)
     defaults.set(finalExpireTime.rawValue, forKey: PreferencesKeys.cloudExpireTime)
     defaults.set(true, forKey: PreferencesKeys.cloudConfigured)
 
@@ -118,13 +140,13 @@ final class CloudManager: ObservableObject {
       providerType: config.providerType,
       bucket: finalBucket,
       region: usesObjectStorage ? config.region : "",
-      endpoint: usesObjectStorage ? config.endpoint : nil,
-      customDomain: usesObjectStorage ? config.customDomain : nil,
+      endpoint: keepsURLs ? config.endpoint : nil,
+      customDomain: keepsURLs ? config.customDomain : nil,
       expireTime: finalExpireTime
     )
     cachedConfiguration = finalConfig
-    cachedMaskedAccessKey = config.providerType.usesCloudCredentials
-      ? accessKeySummary(for: accessKey) : DisplayStrings.hidden
+    cachedMaskedAccessKey = config.providerType.usesCloudCredentials && !skipsEmptyImmichKey
+      ? accessKeySummary(for: accessKey) : (skipsEmptyImmichKey ? maskedAccessKey() : DisplayStrings.hidden)
     CloudUsageService.shared.invalidateCache()
 
     logger.info("Cloud configuration saved: \(config.providerType.displayName)")
@@ -353,6 +375,17 @@ final class CloudManager: ObservableObject {
     loadFromKeychain(item: .secretKey, context: "loadSecretKey") ?? ""
   }
 
+  /// Load the API key Snapzy stored for Immich (for edit mode). Empty when Snapzy uses
+  /// the login-keychain key and has not copied it yet.
+  func loadImmichAPIKey() -> String {
+    loadFromKeychain(item: .immichAPIKey, context: "loadImmichAPIKey") ?? ""
+  }
+
+  /// True when an Immich key is available, in Snapzy's item or the login keychain.
+  func hasImmichAPIKey() -> Bool {
+    ImmichAPIKeyStore.resolve() != nil
+  }
+
   /// Load the imgbb API key (for edit mode)
   func loadImgbbAPIKey() -> String {
     loadFromKeychain(item: .imgbbAPIKey, context: "loadImgbbAPIKey") ?? ""
@@ -423,6 +456,9 @@ final class CloudManager: ObservableObject {
     deleteFromKeychain(item: .googleClientSecret)
     deleteFromKeychain(item: .googleRefreshToken)
     deleteFromKeychain(item: .imgbbAPIKey)
+    // Only Snapzy's copy; the login-keychain item belongs to the user.
+    deleteFromKeychain(item: .immichAPIKey)
+    UserDefaults.standard.removeObject(forKey: PreferencesKeys.cloudImmichAlbumID)
 
     CloudPasswordService.shared.removePassword()
 
@@ -465,6 +501,11 @@ final class CloudManager: ObservableObject {
     if config.providerType == .customHTTP {
       return CustomHTTPCloudProvider(uploaderID: CustomHTTPCloudProvider.storedUploaderID())
     }
+    // A missing Immich key is reported by the provider ("missing API key") instead of
+    // being treated as a stale configuration.
+    if config.providerType == .immich {
+      return makeImmichProvider(config: config, apiKey: ImmichAPIKeyStore.resolve() ?? "")
+    }
     guard let credentials = loadCredentialPair(context: "createProvider")
     else {
       DiagnosticLogger.shared.log(
@@ -506,7 +547,21 @@ final class CloudManager: ObservableObject {
       return ImgbbCloudProvider(apiKey: accessKey)
     case .customHTTP:
       return CustomHTTPCloudProvider(uploaderID: CustomHTTPCloudProvider.storedUploaderID())
+    case .immich:
+      let key = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
+      return makeImmichProvider(config: config, apiKey: key.isEmpty ? (ImmichAPIKeyStore.resolve() ?? "") : key)
     }
+  }
+
+  private func makeImmichProvider(config: CloudConfiguration, apiKey: String) -> ImmichCloudProvider {
+    let defaults = UserDefaults.standard
+    let addToAlbum = defaults.object(forKey: PreferencesKeys.cloudImmichAddToAlbum) as? Bool ?? true
+    return ImmichCloudProvider(
+      apiKey: apiKey,
+      baseURL: ImmichDefaults.resolvedBaseURL(config.endpoint),
+      publicBaseURL: ImmichDefaults.resolvedPublicBaseURL(config.customDomain),
+      addToAlbum: addToAlbum
+    )
   }
 
   /// Keychain items holding a provider's credentials. imgbb has a single API key, so no secret item.
@@ -522,6 +577,8 @@ final class CloudManager: ObservableObject {
       return (.googleClientId, .googleClientSecret)
     case .imgbb:
       return (.imgbbAPIKey, nil)
+    case .immich:
+      return (.immichAPIKey, nil)
     case .customHTTP:
       return (.accessKey, nil)
     }
@@ -539,7 +596,9 @@ final class CloudManager: ObservableObject {
     let secretOutcome = items.secret.map { CloudKeychainStore.read(item: $0, context: secretContext) }
       ?? (isItemNotFound(accessOutcome) ? .itemNotFound : .success(""))
 
-    if case .itemNotFound = accessOutcome,
+    // An Immich key may live only in the login keychain; that is not a stale setup.
+    if providerType != .immich,
+      case .itemNotFound = accessOutcome,
       case .itemNotFound = secretOutcome,
       isConfigured
     {
@@ -702,18 +761,34 @@ final class CloudManager: ObservableObject {
   /// Upload a file to the configured cloud provider.
   /// Updates `isUploading` and `uploadProgress` for UI binding.
   /// - Parameter existingKey: If provided, overwrites existing cloud object with same key
-  func upload(fileURL: URL, existingKey: String? = nil) async throws -> CloudUploadResult {
-    guard let provider = createProvider(),
+  /// - Parameter queueWhenOffline: Immich only. When the server is unreachable, park the
+  ///   share in `ImmichUploadQueue` and throw `CloudError.queuedOffline`. The queue itself
+  ///   passes false.
+  func upload(
+    fileURL requestedFileURL: URL,
+    existingKey: String? = nil,
+    queueWhenOffline: Bool = true
+  ) async throws -> CloudUploadResult {
+    guard var provider = createProvider(),
       let config = loadConfiguration()
     else {
       DiagnosticLogger.shared.log(
         .warning,
         .cloud,
         "Cloud upload requested while provider is not configured",
-        context: ["fileName": fileURL.lastPathComponent]
+        context: ["fileName": requestedFileURL.lastPathComponent]
       )
       throw CloudError.notConfigured
     }
+
+    // Immich shares are always the exact file kept in the capture folder (see
+    // ImmichCaptureFolder): the folder sync matches by checksum.
+    let fileURL = provider.providerType == .immich
+      ? try ImmichCaptureFolder.fileInFolder(
+        requestedFileURL,
+        folder: SandboxFileAccessManager.shared.exportLocationURL
+      )
+      : requestedFileURL
 
     let contentType = mimeType(for: fileURL)
     DiagnosticLogger.shared.log(
@@ -737,17 +812,38 @@ final class CloudManager: ObservableObject {
     }
 
     do {
-      let result = try await provider.upload(
-        fileURL: fileURL,
-        contentType: contentType,
-        expireTime: config.expireTime,
-        existingKey: existingKey,
-        progress: { [weak self] progress in
-          DispatchQueue.main.async {
-            self?.uploadProgress = progress
-          }
+      let progressHandler: @Sendable (Double) -> Void = { [weak self] progress in
+        DispatchQueue.main.async {
+          self?.uploadProgress = progress
         }
-      )
+      }
+      let result: CloudUploadResult
+      do {
+        result = try await provider.upload(
+          fileURL: fileURL,
+          contentType: contentType,
+          expireTime: config.expireTime,
+          existingKey: existingKey,
+          progress: progressHandler
+        )
+      } catch CloudError.invalidCredentials where provider.providerType == .immich {
+        // The login-keychain key may have been rotated since Snapzy copied it.
+        guard let freshKey = ImmichAPIKeyStore.importExternal() else { throw CloudError.invalidCredentials }
+        provider = makeImmichProvider(config: config, apiKey: freshKey)
+        result = try await provider.upload(
+          fileURL: fileURL,
+          contentType: contentType,
+          expireTime: config.expireTime,
+          existingKey: existingKey,
+          progress: progressHandler
+        )
+      }
+
+      // A reused Immich link is already in history.
+      if CloudUploadHistoryStore.shared.records.contains(where: { $0.key == result.key }) {
+        logger.info("Upload reused an existing link")
+        return result
+      }
 
       // Record in history
       let recordId = UUID()
@@ -788,6 +884,12 @@ final class CloudManager: ObservableObject {
       )
       return result
     } catch {
+      if provider.providerType == .immich, queueWhenOffline,
+        ImmichUploadRetryPolicy.isConnectivityError(error)
+      {
+        ImmichUploadQueue.shared.enqueue(fileURL: fileURL, error: error)
+        throw CloudError.queuedOffline
+      }
       logger.error("Upload failed: \(error.localizedDescription)")
       DiagnosticLogger.shared.logError(
         .cloud,
@@ -1213,6 +1315,8 @@ final class CloudManager: ObservableObject {
       return "googleClientSecret"
     case .imgbbAPIKey:
       return "imgbbAPIKey"
+    case .immichAPIKey:
+      return "immichAPIKey"
     }
   }
 }

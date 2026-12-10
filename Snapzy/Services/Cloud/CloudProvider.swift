@@ -11,6 +11,8 @@ import Foundation
 
 /// Supported cloud storage provider types
 nonisolated enum CloudProviderType: String, Codable, CaseIterable {
+  /// Listed first: the fork's default share target (a self-hosted Immich server).
+  case immich = "immich"
   case awsS3 = "aws_s3"
   case cloudflareR2 = "cloudflare_r2"
   case googleDrive = "google_drive"
@@ -24,6 +26,7 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
     case .googleDrive: return L10n.CloudProvider.googleDrive
     case .imgbb: return L10n.CloudProvider.imgbb
     case .customHTTP: return L10n.CloudProvider.customHTTP
+    case .immich: return L10n.CloudProvider.immich
     }
   }
 
@@ -32,7 +35,7 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
   var usesObjectStorage: Bool {
     switch self {
     case .awsS3, .cloudflareR2: return true
-    case .googleDrive, .imgbb, .customHTTP: return false
+    case .googleDrive, .imgbb, .customHTTP, .immich: return false
     }
   }
 
@@ -46,7 +49,7 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
   /// returned at upload (if any) instead, and replaced uploads are left online.
   var supportsRemoteDelete: Bool {
     switch self {
-    case .awsS3, .cloudflareR2, .googleDrive: return true
+    case .awsS3, .cloudflareR2, .googleDrive, .immich: return true
     case .imgbb, .customHTTP: return false
     }
   }
@@ -120,6 +123,10 @@ nonisolated enum CloudError: LocalizedError {
   case keychainError(String)
   case unsupportedFileType(provider: String)
   case fileTooLarge(provider: String, limitBytes: Int64)
+  /// The provider needs an API key and none is stored (Immich before its key exists).
+  case missingAPIKey(provider: String)
+  /// The server could not be reached; the upload waits in the offline queue.
+  case queuedOffline
 
   var errorDescription: String? {
     switch self {
@@ -148,6 +155,10 @@ nonisolated enum CloudError: LocalizedError {
         provider,
         limit: ByteCountFormatter.string(fromByteCount: limitBytes, countStyle: .file)
       )
+    case .missingAPIKey(let provider):
+      return L10n.Immich.missingAPIKey(provider)
+    case .queuedOffline:
+      return L10n.Immich.queuedOffline
     }
   }
 }

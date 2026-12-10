@@ -2770,6 +2770,23 @@
         }
       }
     },
+    "cloud-provider.immich": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immich"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immich"
+          }
+        }
+      }
+    },
     "cloud-settings.access-key": {
       "extractionState": "stale",
       "localizations": {
@@ -18527,6 +18544,448 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$@ 中的 %1$@ 不受支援，上傳時會失敗。"
+          }
+        }
+      }
+    },
+    "cloud.immich.add-to-album": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add each share to the album “Captures d'écran”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter chaque partage à l'album « Captures d'écran »"
+          }
+        }
+      }
+    },
+    "cloud.immich.api-key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clé API"
+          }
+        }
+      }
+    },
+    "cloud.immich.api-key-from-keychain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the login keychain"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis le trousseau"
+          }
+        }
+      }
+    },
+    "cloud.immich.api-key-missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manquante"
+          }
+        }
+      }
+    },
+    "cloud.immich.api-key-tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave empty to use the key stored in the login keychain (service snapzy-immich, account api-key)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laissez vide pour utiliser la clé du trousseau de session (service snapzy-immich, compte api-key)."
+          }
+        }
+      }
+    },
+    "cloud.immich.clipboard-empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clipboard holds no image or video."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le presse-papiers ne contient ni image ni vidéo."
+          }
+        }
+      }
+    },
+    "cloud.immich.expiration-info": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links stop working after the selected period. Permanent links work until you delete them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les liens cessent de fonctionner après la durée choisie. Un lien permanent fonctionne jusqu'à sa suppression."
+          }
+        }
+      }
+    },
+    "cloud.immich.info": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures are uploaded archived, so they stay out of the photo timeline. Deleting a share removes its link and moves the capture to Immich's trash. Shares wait in a queue while the server is unreachable."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les captures sont envoyées archivées et restent hors de la chronologie des photos. Supprimer un partage retire son lien et met la capture dans la corbeille d'Immich. Les partages attendent dans une file tant que le serveur est injoignable."
+          }
+        }
+      }
+    },
+    "cloud.immich.link-copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lien copié"
+          }
+        }
+      }
+    },
+    "cloud.immich.links-copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d links copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d liens copiés"
+          }
+        }
+      }
+    },
+    "cloud.immich.missing-api-key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No %@ API key. Create the key \"snapzy-share\" and store it in the login keychain (service snapzy-immich, account api-key), or enter it in Settings > Cloud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune clé API %@. Créez la clé « snapzy-share » et rangez-la dans le trousseau de session (service snapzy-immich, compte api-key), ou saisissez-la dans Réglages > Cloud."
+          }
+        }
+      }
+    },
+    "cloud.immich.nothing-to-share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to share: only images, GIFs, and videos can be shared."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à partager : seules les images, les GIF et les vidéos peuvent être partagés."
+          }
+        }
+      }
+    },
+    "cloud.immich.public-url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public link base"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base des liens publics"
+          }
+        }
+      }
+    },
+    "cloud.immich.public-url-tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared links are built as <base>/share/<key> (Immich Public Proxy)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les liens partagés ont la forme <base>/share/<clé> (Immich Public Proxy)."
+          }
+        }
+      }
+    },
+    "cloud.immich.queue-remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from queue"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer de la file"
+          }
+        }
+      }
+    },
+    "cloud.immich.queue-retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "cloud.immich.queue-retry-all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry all"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout réessayer"
+          }
+        }
+      }
+    },
+    "cloud.immich.queue-stalled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêté : %@"
+          }
+        }
+      }
+    },
+    "cloud.immich.queue-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the server (%d)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente du serveur (%d)"
+          }
+        }
+      }
+    },
+    "cloud.immich.queued-offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server unreachable. The share is queued and its link will be copied as soon as the server is back."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serveur injoignable. Le partage attend dans la file et son lien sera copié dès le retour du serveur."
+          }
+        }
+      }
+    },
+    "cloud.immich.queued-share-sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is online. Its link is on the clipboard."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est en ligne. Son lien est dans le presse-papiers."
+          }
+        }
+      }
+    },
+    "cloud.immich.server-section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immich Server"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serveur Immich"
+          }
+        }
+      }
+    },
+    "cloud.immich.server-url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API URL"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL de l'API"
+          }
+        }
+      }
+    },
+    "cloud.immich.server-url-tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The API root of your Immich server, ending in /api."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La racine de l'API de votre serveur Immich, terminée par /api."
+          }
+        }
+      }
+    },
+    "cloud.immich.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager"
+          }
+        }
+      }
+    },
+    "cloud.immich.share-clipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Clipboard"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager le presse-papiers"
           }
         }
       }

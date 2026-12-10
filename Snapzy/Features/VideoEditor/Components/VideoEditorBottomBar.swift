@@ -160,7 +160,7 @@ struct VideoEditorBottomBar: View {
         let result = try await cloudManager.upload(fileURL: sourceURL, existingKey: uploadKey)
 
         // Delete old cloud file if we generated a fresh one and had a previous one
-        if let oldKey = oldCloudKey {
+        if let oldKey = oldCloudKey, oldKey != result.key {
           Task.detached(priority: .utility) {
             do {
               try await CloudManager.shared.deleteByKey(key: oldKey)

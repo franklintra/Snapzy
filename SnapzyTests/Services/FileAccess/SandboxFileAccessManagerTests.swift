@@ -30,7 +30,9 @@ final class SandboxFileAccessManagerTests: XCTestCase {
     SandboxFileAccessManager(
       defaults: defaults,
       isSandboxed: isSandboxed,
-      onExportLocationReset: { [weak self] _ in self?.resetCount += 1 }
+      onExportLocationReset: { [weak self] _ in self?.resetCount += 1 },
+      defaultExportDirectory: FileManager.default.temporaryDirectory
+        .appendingPathComponent("SnapzyTests_DefaultExport_Missing", isDirectory: true)
     )
   }
 

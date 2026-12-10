@@ -103,6 +103,9 @@ struct CloudConfiguration: Codable, Equatable {
     case .customHTTP:
       // The uploader is chosen by `cloud.customUploaderID`; nothing to check here.
       return true
+    case .immich:
+      // Empty URLs fall back to the defaults; the API key lives in the Keychain.
+      return true
     }
   }
 }
