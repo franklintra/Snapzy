@@ -17,7 +17,6 @@ struct AboutSettingsView: View {
     return "Snapzy \(version) (\(build))"
   }
 
-  @StateObject private var updatesViewModel = CheckForUpdatesViewModel(updater: UpdaterManager.shared.updater)
   @State private var isContributorsExpanded: Bool = false
 
   var body: some View {
@@ -39,23 +38,6 @@ struct AboutSettingsView: View {
         .padding(.horizontal, 28)
         .padding(.top, 28)
         .padding(.bottom, 28)
-      }
-    }
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        CheckForUpdatesView(viewModel: updatesViewModel) {
-          Label(L10n.PreferencesAbout.checkForUpdates, systemImage: "arrow.down.to.line")
-            .labelStyle(.titleAndIcon)
-            // Match the toolbar's own text size; a smaller glyph keeps the icon from outweighing the title.
-            .font(.system(size: 12, weight: .medium))
-            .imageScale(.small)
-            .padding(.horizontal, 6)
-        }
-        // Native prominent style: the toolbar tints its own capsule instead of nesting a second one.
-        .buttonStyle(.borderedProminent)
-        .help(updatesViewModel.lastUpdateCheckDate
-          .map { "\(L10n.PreferencesAbout.checkedLabel): \($0.formatted(date: .abbreviated, time: .shortened))" } ??
-          L10n.PreferencesAbout.checkForUpdates)
       }
     }
   }
@@ -97,18 +79,9 @@ struct AboutSettingsView: View {
         .font(.system(size: 11, weight: .regular))
         .foregroundStyle(Color.secondary)
 
-      if let lastCheck = updatesViewModel.lastUpdateCheckDate {
-        Text("•")
-          .font(.system(size: 10))
-          .foregroundStyle(Color.secondary.opacity(0.5))
-
-        HStack(spacing: 3) {
-          Text(L10n.PreferencesAbout.checkedLabel)
-          Text(lastCheck, style: .relative)
-        }
+      Text("• fork build, no auto-update")
         .font(.system(size: 11, weight: .regular))
         .foregroundStyle(Color.secondary)
-      }
     }
   }
 

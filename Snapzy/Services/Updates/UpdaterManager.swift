@@ -29,8 +29,11 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
 
   private override init() {
     super.init()
+    // Fork build (com.franklintra.snapzy): the updater never starts, so
+    // Sparkle never checks, prompts or downloads. Upstream releases would
+    // replace this build with an unpatched one.
     controller = SPUStandardUpdaterController(
-      startingUpdater: true,
+      startingUpdater: false,
       updaterDelegate: self,
       userDriverDelegate: nil
     )
@@ -38,8 +41,7 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
   }
 
   func checkForUpdates() {
-    DiagnosticLogger.shared.log(.info, .update, "Manual check for updates triggered")
-    updater.checkForUpdates()
+    DiagnosticLogger.shared.log(.info, .update, "Update checks are disabled in this build")
   }
 
   // MARK: - SPUUpdaterDelegate

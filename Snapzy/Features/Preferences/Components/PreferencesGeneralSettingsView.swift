@@ -78,42 +78,6 @@ struct GeneralSettingsView: View {
         }
       }
 
-      Section(L10n.PreferencesGeneral.updatesSection) {
-        SettingRow(title: L10n.PreferencesGeneral.checkAutomaticallyTitle, description: L10n.PreferencesGeneral.checkAutomaticallyDescription) {
-          Toggle("", isOn: Binding(
-            get: { updater.automaticallyChecksForUpdates },
-            set: {
-              updater.automaticallyChecksForUpdates = $0
-              SnapzyConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-            }
-          ))
-          .labelsHidden()
-        }
-
-        SettingRow(title: L10n.PreferencesGeneral.downloadAutomaticallyTitle, description: L10n.PreferencesGeneral.downloadAutomaticallyDescription) {
-          Toggle("", isOn: Binding(
-            get: { updater.automaticallyDownloadsUpdates },
-            set: {
-              updater.automaticallyDownloadsUpdates = $0
-              SnapzyConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-            }
-          ))
-          .labelsHidden()
-        }
-
-        SettingRow(title: L10n.PreferencesGeneral.lastCheckedTitle, description: nil) {
-          if let lastCheck = updater.lastUpdateCheckDate {
-            Text(lastCheck, style: .relative)
-              .font(.caption)
-              .foregroundColor(.secondary)
-          } else {
-            Text(L10n.PreferencesGeneral.never)
-              .font(.caption)
-              .foregroundColor(.secondary)
-          }
-        }
-      }
-
       Section(L10n.PreferencesGeneral.helpSection) {
         SettingRow(title: L10n.PreferencesGeneral.restartOnboardingTitle, description: L10n.PreferencesGeneral.restartOnboardingDescription) {
           Button(L10n.PreferencesGeneral.restartButton) {

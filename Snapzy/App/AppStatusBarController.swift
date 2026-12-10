@@ -576,10 +576,7 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(whatsNewItem)
     }
 
-    // Check for Updates (hideable, fixed position)
-    if !menuBarCustomizationStore.isHidden(.checkForUpdates) {
-      menu?.addItem(makeMenuItem(for: .checkForUpdates, viewModel: viewModel, shortcutManager: shortcutManager))
-    }
+    // Check for Updates: left out, the fork build never updates itself.
 
     // Preferences
     let prefsItem = NSMenuItem(
