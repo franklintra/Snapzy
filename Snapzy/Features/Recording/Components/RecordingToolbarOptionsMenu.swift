@@ -49,7 +49,7 @@ struct ToolbarOptionsMenu: View {
 
 // MARK: - Popover Content
 
-private struct ToolbarOptionsPopoverContent: View {
+struct ToolbarOptionsPopoverContent: View {
   @ObservedObject var state: RecordingToolbarState
 
   var body: some View {

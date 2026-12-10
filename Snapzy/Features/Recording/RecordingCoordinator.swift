@@ -237,6 +237,9 @@ final class RecordingCoordinator: ObservableObject {
       if self?.handlePreRecordKeyEvent(event) == true {
         return nil
       }
+      if self?.handlePreRecordReturnKey(event) == true {
+        return nil
+      }
       return event
     }
 
@@ -262,6 +265,23 @@ final class RecordingCoordinator: ObservableObject {
   /// to it while it is presenting instead of consuming the event ourselves.
   private var isCaptureAreaOverlayPresenting: Bool {
     AreaSelectionController.shared.isPresenting
+  }
+
+  /// Fork: as in CleanShot X, Return records a video and Option-Return a GIF while the
+  /// pre-record panel is up. Local monitor only: Return typed into another app is never taken.
+  private func handlePreRecordReturnKey(_ event: NSEvent) -> Bool {
+    guard event.keyCode == 36 || event.keyCode == 76,
+          !isCaptureAreaOverlayPresenting,
+          recorder.state == .idle, !isStartingRecording,
+          let toolbar = toolbarWindow, toolbar.isVisible,
+          !toolbar.state.isPreparingToRecord else { return false }
+    let flags = event.modifierFlags.intersection([.command, .control, .shift, .option])
+    guard flags.isEmpty || flags == .option else { return false }
+    let mode: RecordingOutputMode = flags == .option ? .gif : .video
+    toolbar.outputMode = mode
+    UserDefaults.standard.set(mode.rawValue, forKey: PreferencesKeys.recordingOutputMode)
+    startRecording()
+    return true
   }
 
   private func isPreRecordKeyEvent(_ event: NSEvent) -> Bool {

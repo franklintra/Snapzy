@@ -169,6 +169,16 @@ enum RecordingToolbarPlacement {
 
     return CGPoint(x: safeX, y: safeY)
   }
+
+  /// Fork: CleanShot X shows its pre-record panel in the middle of the selection. Returns `nil`
+  /// when the panel does not fit inside with a margin; the caller then places it below.
+  static let centeredPanelMargin: CGFloat = 24
+
+  static func centeredOrigin(toolbarSize: CGSize, anchorRect rect: CGRect) -> CGPoint? {
+    guard rect.width >= toolbarSize.width + centeredPanelMargin * 2,
+          rect.height >= toolbarSize.height + centeredPanelMargin * 2 else { return nil }
+    return CGPoint(x: rect.midX - toolbarSize.width / 2, y: rect.midY - toolbarSize.height / 2)
+  }
 }
 
 // MARK: - Observable State
@@ -200,6 +210,8 @@ final class RecordingToolbarState: ObservableObject {
   @Published var showKeystrokes: Bool
   @Published var dimNonSelectedArea: Bool
   @Published var isPreparingToRecord: Bool = false
+  /// Size of the selected area in points, shown as W × H in the pre-record panel.
+  @Published var areaSize: CGSize = .zero
 
   var onCaptureModeChanged: ((RecordingCaptureMode) -> Void)?
 
@@ -327,6 +339,7 @@ final class RecordingToolbarWindow: NSWindow {
 
   init(anchorRect: CGRect) {
     self.anchorRect = anchorRect
+    state.areaSize = anchorRect.size
 
     super.init(
       contentRect: .zero,
@@ -367,14 +380,14 @@ final class RecordingToolbarWindow: NSWindow {
   func showPreRecordToolbar() {
     mode = .preRecord
 
-    let view = RecordingToolbarView(
+    // Fork: CleanShot X-style panel (three cards); Esc cancels, as before.
+    let view = RecordingSetupPanelView(
       state: state,
       onRecord: { [weak self] in self?.onRecord?() },
-      onCapture: { [weak self] in self?.onCapture?() },
-      onCancel: { [weak self] in self?.onCancel?() }
+      onCapture: { [weak self] in self?.onCapture?() }
     )
 
-    setContent(AnyView(view))
+    setContent(AnyView(view), drawsOwnCards: true)
     showBelowRect(anchorRect)
   }
 
@@ -441,7 +454,15 @@ final class RecordingToolbarWindow: NSWindow {
 
     guard !isVisible else {
       // Window carried over from the pre-record toolbar: skip repositioning, but
-      // still arm drag persistence for the visible bar.
+      // still arm drag persistence for the visible bar. Fork: the pre-record panel sat in the
+      // middle of the selection, so move the status bar out of the recorded area.
+      if frame.intersects(anchorRect) {
+        if let origin = persistedOrigin(), let size = cachedContentSize {
+          setFrameOrigin(clampOriginToVisibleScreens(origin, size: size))
+        } else {
+          positionBelowRect(anchorRect, allowsCentering: false)
+        }
+      }
       registerMovePersistenceObserver()
       return
     }
@@ -528,7 +549,7 @@ final class RecordingToolbarWindow: NSWindow {
     )
   }
 
-  private func setContent(_ view: AnyView) {
+  private func setContent(_ view: AnyView, drawsOwnCards: Bool = false) {
     let themedView = view.preferredColorScheme(ThemeManager.shared.systemAppearance)
     let hosting = NSHostingView(rootView: AnyView(themedView))
     hosting.translatesAutoresizingMaskIntoConstraints = false
@@ -559,17 +580,37 @@ final class RecordingToolbarWindow: NSWindow {
     let fittingSize = hosting.fittingSize
     effect.frame = CGRect(origin: .zero, size: fittingSize)
 
-    contentView = effect
+    if drawsOwnCards {
+      // The view paints its own blurred cards; the window stays clear around them, so the
+      // hosting view replaces the shared material backing.
+      hosting.removeFromSuperview()
+      hosting.translatesAutoresizingMaskIntoConstraints = true
+      hosting.frame = CGRect(origin: .zero, size: fittingSize)
+      hosting.wantsLayer = true
+      hosting.layer?.backgroundColor = .clear
+      contentView = hosting
+      effectView = nil
+    } else {
+      contentView = effect
+      effectView = effect
+    }
     hostingView = hosting
-    effectView = effect
+    // The cards cast their own shadows; a window shadow would trace them a second time.
+    hasShadow = !drawsOwnCards
 
     setContentSize(fittingSize)
     cachedContentSize = fittingSize
     invalidateShadow()
   }
 
-  private func positionBelowRect(_ rect: CGRect) {
+  private func positionBelowRect(_ rect: CGRect, allowsCentering: Bool = true) {
     guard let size = cachedContentSize ?? contentView?.fittingSize else { return }
+
+    if allowsCentering, mode == .preRecord,
+       let centered = RecordingToolbarPlacement.centeredOrigin(toolbarSize: size, anchorRect: rect) {
+      setFrameOrigin(centered)
+      return
+    }
 
     // Find the screen containing the anchor rect (not NSScreen.main which is always primary)
     let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) })
@@ -597,6 +638,7 @@ final class RecordingToolbarWindow: NSWindow {
 
   func updateAnchorRect(_ rect: CGRect) {
     anchorRect = rect
+    state.areaSize = rect.size
     positionBelowRect(rect)
   }
 }
