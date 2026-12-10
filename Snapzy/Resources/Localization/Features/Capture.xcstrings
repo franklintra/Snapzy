@@ -30401,6 +30401,96 @@
           }
         }
       }
+    },
+    "scrolling-capture.tips-button": {
+      "comment": "Help button of the scrolling capture HUD",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tips"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conseils"
+          }
+        }
+      }
+    },
+    "scrolling-capture.tips-title": {
+      "comment": "Title of the scrolling capture tips card",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a clean scrolling capture"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour une capture défilante nette"
+          }
+        }
+      }
+    },
+    "scrolling-capture.tips-selection": {
+      "comment": "Scrolling capture tip about the selection",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select only the content that scrolls: leave out fixed headers and the scroll bar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez seulement le contenu qui défile, sans en-têtes fixes ni barre de défilement."
+          }
+        }
+      }
+    },
+    "scrolling-capture.tips-speed": {
+      "comment": "Scrolling capture tip about scrolling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll slowly, in one direction only, straight down or straight across."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites défiler lentement, dans un seul sens, bien vers le bas ou bien de côté."
+          }
+        }
+      }
+    },
+    "scrolling-capture.tips-up": {
+      "comment": "Scrolling capture tip about scrolling up",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolling back up breaks the capture: start again from the top instead."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remonter casse la capture : recommencez plutôt depuis le haut."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

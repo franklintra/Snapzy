@@ -8379,6 +8379,31 @@ nonisolated enum L10n {
   }
 
   enum ScrollingCapture {
+    static let tipsButton = string(
+      "scrolling-capture.tips-button",
+      defaultValue: "Tips",
+      comment: "Help button of the scrolling capture HUD"
+    )
+    static let tipsTitle = string(
+      "scrolling-capture.tips-title",
+      defaultValue: "For a clean scrolling capture",
+      comment: "Title of the scrolling capture tips card"
+    )
+    static let tipsSelection = string(
+      "scrolling-capture.tips-selection",
+      defaultValue: "Select only the content that scrolls: leave out fixed headers and the scroll bar.",
+      comment: "Scrolling capture tip about the selection"
+    )
+    static let tipsSpeed = string(
+      "scrolling-capture.tips-speed",
+      defaultValue: "Scroll slowly, in one direction only, straight down or straight across.",
+      comment: "Scrolling capture tip about scrolling"
+    )
+    static let tipsUp = string(
+      "scrolling-capture.tips-up",
+      defaultValue: "Scrolling back up breaks the capture: start again from the top instead.",
+      comment: "Scrolling capture tip about scrolling up"
+    )
     static let autoScroll = string(
       "scrolling-capture.auto-scroll",
       defaultValue: "Auto Scroll",

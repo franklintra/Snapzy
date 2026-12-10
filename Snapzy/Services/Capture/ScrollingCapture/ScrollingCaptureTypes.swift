@@ -445,6 +445,8 @@ final class ScrollingCaptureSessionModel: ObservableObject {
   @Published var acceptedFrameCount = 0
   @Published var stitchedPixelHeight = 0
   @Published var isAutoScrolling = false
+  /// The tips card above the HUD buttons (CleanShot X's "?" button).
+  @Published var showsTips = false
   @Published var isAutoScrollStopping = false
 
   init(selectedRect: CGRect) {
