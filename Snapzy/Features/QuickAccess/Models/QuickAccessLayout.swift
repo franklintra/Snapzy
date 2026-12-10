@@ -10,11 +10,12 @@ import Foundation
 /// Centralized layout constants for QuickAccess panel
 /// Single source of truth for dimensions used by Manager and StackView
 enum QuickAccessLayout {
-  /// Base width of panel content area (matches card container width)
-  static let cardWidth: CGFloat = 180
+  /// Base width of panel content area (matches card container width).
+  /// Fork: CleanShot X's card is 168 x 120 pt at the default overlay size.
+  static let cardWidth: CGFloat = 168
 
   /// Base height of each card slot in the panel
-  static let cardHeight: CGFloat = 112
+  static let cardHeight: CGFloat = 120
 
   /// Scaled card width based on user overlay scale setting
   static func scaledCardWidth(_ scale: CGFloat) -> CGFloat { cardWidth * scale }
@@ -25,8 +26,10 @@ enum QuickAccessLayout {
   /// Vertical spacing between cards
   static let cardSpacing: CGFloat = 8
 
-  /// Padding around the card stack (12pt for shadow clearance: radius 8 + y-offset 4)
-  static let containerPadding: CGFloat = 12
+  /// Padding around the card stack, room for the card shadow (radius 12 + y-offset 6).
+  /// With the panel's 16 pt screen margin the card sits 40 pt from the screen edge,
+  /// where CleanShot X puts it.
+  static let containerPadding: CGFloat = 24
 
   // MARK: - Depth Stacking (CleanShot X style)
 

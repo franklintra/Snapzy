@@ -23,7 +23,8 @@ struct QuickAccessCardSurface: ViewModifier {
       // GPU-cached drop shadow (furthest back). Replaces per-frame SwiftUI `.shadow()`
       // blur that lagged when many stacked cards recomposited during capture-area mode.
       .background(QuickAccessCardShadowView(cornerRadius: cornerRadius))
-      .overlay(shape.stroke(Color.white.opacity(0.2), lineWidth: 1))
+      // Fork: a dark hairline edge, as on CleanShot X's card.
+      .overlay(shape.strokeBorder(Color.black.opacity(0.18), lineWidth: 1))
   }
 }
 

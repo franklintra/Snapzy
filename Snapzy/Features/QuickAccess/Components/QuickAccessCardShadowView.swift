@@ -32,10 +32,11 @@ struct QuickAccessCardShadowView: NSViewRepresentable {
   /// Shadow strength. Defaults reproduce the dominant of the prior dual SwiftUI shadows
   /// (`opacity 0.15 / radius 8 / y 4`). The subtle second shadow (`0.08 / r2 / y1`) is
   /// dropped; the card's white stroke overlay already reinforces the boundary.
-  var shadowOpacity: Float = 0.15
-  var shadowRadius: CGFloat = 8
+  /// Fork: CleanShot X's card casts a deep, soft shadow.
+  var shadowOpacity: Float = 0.42
+  var shadowRadius: CGFloat = 12
   /// Downward offset (SwiftUI `y: 4`) expressed in the backing layer's coordinate space.
-  var shadowOffsetY: CGFloat = -4
+  var shadowOffsetY: CGFloat = -6
 
   func makeNSView(context: Context) -> ShadowHostView {
     let view = ShadowHostView()

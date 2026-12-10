@@ -37,7 +37,7 @@ final class QuickAccessPanelController {
   private var panel: QuickAccessPanel?
   var window: NSWindow? { panel }
   private var position: QuickAccessPosition = .bottomRight
-  private let padding: CGFloat = 20
+  private let padding: CGFloat = 16
   /// Non-nil while an enter/exit animation is running. Cleared by the guarded
   /// transition finish — never trusted to clear on its own (see `runTransition`).
   private var activeTransition: PanelTransition?
