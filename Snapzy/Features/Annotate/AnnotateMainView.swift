@@ -21,14 +21,14 @@ struct AnnotateMainView: View {
         // Fork: CleanShot X's bars are a light grey band with white controls on it.
         AnnotateToolbarView(state: state)
           .padding(.top, 0) // Add top padding for traffic lights
-          .background(Color(nsColor: .windowBackgroundColor))
+          .background(AnnotateChrome.barBackground)
 
         Divider()
           .background(Color(nsColor: .separatorColor))
 
         AnnotateQuickPropertiesBar(state: state)
           .frame(height: quickPropertiesBarHeight)
-          .background(Color(nsColor: .windowBackgroundColor))
+          .background(AnnotateChrome.barBackground)
 
         Divider()
           .background(Color(nsColor: .separatorColor))
@@ -56,11 +56,20 @@ struct AnnotateMainView: View {
         .background(Color(nsColor: .separatorColor))
 
       AnnotateBottomBarView(state: state, eventRouter: eventRouter)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(AnnotateChrome.barBackground)
     }
     .preferredColorScheme(themeManager.systemAppearance)
     .ignoresSafeArea(.all, edges: .top) // Extend background behind title bar
     .animation(.easeInOut(duration: 0.14), value: state.showsQuickPropertiesBar)
     .modifier(AnnotateAppleTranslationHost(state: state))
   }
+}
+
+/// Fork: CleanShot X's editor bars are a light grey band (white controls sit on it).
+enum AnnotateChrome {
+  static let barBackground = Color(nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+      ? NSColor(white: 0.17, alpha: 1)
+      : NSColor(white: 0.95, alpha: 1)
+  })
 }
