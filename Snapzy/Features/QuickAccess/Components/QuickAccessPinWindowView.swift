@@ -21,7 +21,8 @@ struct QuickAccessPinWindowView: View {
   @State private var isDragHovering = false
   @State private var isDragActive = false
 
-  private let cornerRadius = NSWindow.defaultCornerRadius
+  // Fork: CleanShot X pins keep the screenshot nearly square-cornered.
+  private let cornerRadius: CGFloat = 8
   private let dragHandleCornerRadius: CGFloat = 8
   private let controlInset: CGFloat = 12
 
