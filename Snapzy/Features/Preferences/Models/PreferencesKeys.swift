@@ -77,6 +77,8 @@ enum PreferencesKeys {
   static let screenshotDelayedCaptureSeconds = "screenshot.delayedCaptureSeconds"
   static let screenshotLivePassthrough = "screenshot.livePassthrough"
   static let screenshotShowSelectionAreaOverlay = "screenshot.showSelectionAreaOverlay"
+  /// Fork: dim the live screen as soon as area selection starts (default false, CleanShot X dims on drag).
+  static let screenshotDimBeforeDrag = "screenshot.dimBeforeDrag"
   static let screenshotReverseMagnifierZoomDirection = "screenshot.reverseMagnifierZoomDirection"
   static let screenshotAutoDetectWindowUnderCursor = "screenshot.autoDetectWindowUnderCursor"
   static let screenshotAutoDetectElementUnderCursor = "screenshot.autoDetectElementUnderCursor"

@@ -1780,8 +1780,12 @@ final class AreaSelectionController: NSObject {
       interactionMode: interactionMode,
       hasRevealedDim: hasRevealedLivePassthroughDim,
       isDragging: manualSelectionStartPoint != nil,
-      showsDimFromStart: UserDefaults.standard
-        .object(forKey: PreferencesKeys.screenshotShowSelectionAreaOverlay) as? Bool ?? true
+      // Fork: like CleanShot X, the live screen stays undimmed until the first drag
+      // unless `screenshot.dimBeforeDrag` is set. The selection-area-overlay
+      // preference still decides whether the outside dims at all.
+      showsDimFromStart: (UserDefaults.standard
+        .object(forKey: PreferencesKeys.screenshotShowSelectionAreaOverlay) as? Bool ?? true)
+        && (UserDefaults.standard.object(forKey: PreferencesKeys.screenshotDimBeforeDrag) as? Bool ?? false)
     )
   }
 
