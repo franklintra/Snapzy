@@ -502,7 +502,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.3.0-beta.20;
-				PRODUCT_BUNDLE_IDENTIFIER = com.trongduong.snapzy.debug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.franklintra.snapzy.debug;
 				PRODUCT_MODULE_NAME = Snapzy;
 				PRODUCT_NAME = "Snapzy Debug";
 				REGISTER_APP_GROUPS = YES;
@@ -543,7 +543,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.3.0-beta.20;
-				PRODUCT_BUNDLE_IDENTIFIER = com.trongduong.snapzy;
+				PRODUCT_BUNDLE_IDENTIFIER = com.franklintra.snapzy;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SNAPZY_BUNDLE_NAME = Snapzy;

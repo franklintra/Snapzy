@@ -4,16 +4,16 @@ import XCTest
 @MainActor
 final class AppBundleIdentityTests: XCTestCase {
   func testDevelopmentBuildAcceptsNormalIdentityUsedByInstalledApp() async {
-    XCTAssertTrue(AppBundleIdentity.matches("com.trongduong.snapzy", debugBuild: true))
+    XCTAssertTrue(AppBundleIdentity.matches("com.franklintra.snapzy", debugBuild: true))
   }
 
   func testDevelopmentBuildAcceptsSeparateDebugIdentity() async {
-    XCTAssertTrue(AppBundleIdentity.matches("com.trongduong.snapzy.debug", debugBuild: true))
+    XCTAssertTrue(AppBundleIdentity.matches("com.franklintra.snapzy.debug", debugBuild: true))
   }
 
   func testReleaseBuildRequiresReleaseIdentity() async {
-    XCTAssertTrue(AppBundleIdentity.matches("com.trongduong.snapzy", debugBuild: false))
-    XCTAssertFalse(AppBundleIdentity.matches("com.trongduong.snapzy.debug", debugBuild: false))
+    XCTAssertTrue(AppBundleIdentity.matches("com.franklintra.snapzy", debugBuild: false))
+    XCTAssertFalse(AppBundleIdentity.matches("com.franklintra.snapzy.debug", debugBuild: false))
   }
 
   func testNeitherBuildAcceptsMissingOrUnrelatedIdentity() async {

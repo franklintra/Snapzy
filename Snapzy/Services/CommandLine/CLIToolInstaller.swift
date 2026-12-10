@@ -59,7 +59,7 @@ enum CLIToolInstaller {
     }
   }
 
-  /// Debug builds (`com.trongduong.snapzy.debug`) link `snapzy-debug`, so a
+  /// Debug builds (`com.franklintra.snapzy.debug`) link `snapzy-debug`, so a
   /// development copy and the installed app can both stay on PATH.
   static let isDebugBuild = CommandName.isDebugBundleID(Bundle.main.bundleIdentifier)
   static let linkPath = "/usr/local/bin/" + CommandName.forAppBundleID(Bundle.main.bundleIdentifier)

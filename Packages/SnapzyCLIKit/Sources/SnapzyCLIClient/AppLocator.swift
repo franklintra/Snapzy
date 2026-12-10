@@ -22,7 +22,7 @@ public struct AppLocation: Equatable, Sendable {
 }
 
 public enum AppLocator {
-  public static let releaseBundleID = "com.trongduong.snapzy"
+  public static let releaseBundleID = "com.franklintra.snapzy"
   public static let appPathEnvironmentKey = "SNAPZY_APP_PATH"
 
   /// Order: the bundle enclosing this executable (so a shipped binary always
