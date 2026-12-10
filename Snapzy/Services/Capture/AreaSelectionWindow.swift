@@ -168,6 +168,9 @@ final class AreaSelectionController: NSObject {
   /// assertion this replaces could neither detect nor heal those states.
   private var sessionPresentationWatchdogTimer: Timer?
   private var sessionPresentationWatchdogTicks = 0
+  private var sessionPresentationOcclusionObserver: NSObjectProtocol?
+  private var sessionPresentationPendingDisplays = Set<CGDirectDisplayID>()
+  private var sessionPresentationOrderFrontTime: CFTimeInterval = 0
   /// Displays the watchdog most recently flagged anomalous; used to log when a heal actually
   /// recovers presentation (the evidence loop for the intermittent invisible-session bug).
   private var sessionPresentationAnomalousDisplays = Set<CGDirectDisplayID>()
@@ -799,7 +802,7 @@ final class AreaSelectionController: NSObject {
     scheduleSessionPresentationWatchdog()
   }
 
-  /// Bounded presentation watchdog: checks once on the next run-loop turn, then every 0.5s
+  /// Bounded presentation watchdog: checks once after `presentationCheckGrace`, then every 0.5s
   /// for the first ~3s of the session. `orderFrontRegardless()` is best-effort: WindowServer
   /// can silently refuse it (fullscreen-space transitions, transient ordering loss), leave a
   /// stale frame after a display reconfiguration, mark the window occluded, or drop the
@@ -816,7 +819,13 @@ final class AreaSelectionController: NSObject {
     cancelSessionPresentationWatchdog()
     let sessionID = selectionSessionID
     sessionPresentationWatchdogTicks = 0
-    DispatchQueue.main.async { [weak self] in
+    observeFirstPresentation(sessionID: sessionID)
+    // WindowServer reports a freshly ordered-in panel as occluded and off the on-screen list
+    // until its first composite, which lands 30-60 ms after `orderFrontRegardless()`. A check
+    // on the next run-loop turn always saw that state and "healed" a healthy window (a
+    // re-order, or a full window recreation that restarted the wait). Give the first
+    // composite a grace period; the occlusion observer logs when it actually happened.
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.presentationCheckGrace) { [weak self] in
       MainActor.assumeIsolated {
         self?.runSessionPresentationCheck(sessionID: sessionID)
       }
@@ -830,9 +839,53 @@ final class AreaSelectionController: NSObject {
     sessionPresentationWatchdogTimer = timer
   }
 
+  /// Time the first watchdog check waits for the panel's first composite.
+  static let presentationCheckGrace: TimeInterval = 0.25
+
+  /// Logs how long each pooled panel took to reach the screen, from the occlusion change
+  /// WindowServer sends after its first composite. Diagnostics only: healing stays with the
+  /// watchdog.
+  private func observeFirstPresentation(sessionID: UUID) {
+    if let observer = sessionPresentationOcclusionObserver {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    sessionPresentationOrderFrontTime = CACurrentMediaTime()
+    sessionPresentationPendingDisplays = Set(windowPool.keys)
+    sessionPresentationOcclusionObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.didChangeOcclusionStateNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] notification in
+      MainActor.assumeIsolated {
+        guard let self, self.isPresenting, self.selectionSessionID == sessionID,
+              let window = notification.object as? AreaSelectionWindow,
+              window.occlusionState.contains(.visible),
+              let displayID = self.windowPool.first(where: { $0.value === window })?.key,
+              self.sessionPresentationPendingDisplays.remove(displayID) != nil else { return }
+        DiagnosticLogger.shared.log(
+          .debug,
+          .capture,
+          "Area selection window on screen",
+          context: [
+            "displayID": "\(displayID)",
+            "msSinceOrderFront": String(format: "%.1f", (CACurrentMediaTime() - self.sessionPresentationOrderFrontTime) * 1000),
+          ]
+        )
+        if self.sessionPresentationPendingDisplays.isEmpty, let observer = self.sessionPresentationOcclusionObserver {
+          NotificationCenter.default.removeObserver(observer)
+          self.sessionPresentationOcclusionObserver = nil
+        }
+      }
+    }
+  }
+
   private func cancelSessionPresentationWatchdog() {
     sessionPresentationWatchdogTimer?.invalidate()
     sessionPresentationWatchdogTimer = nil
+    if let observer = sessionPresentationOcclusionObserver {
+      NotificationCenter.default.removeObserver(observer)
+      sessionPresentationOcclusionObserver = nil
+    }
     sessionPresentationWatchdogTicks = 0
     // Note: `sessionPresentationAnomalousDisplays` is intentionally NOT cleared here — the
     // watchdog re-arms on every mid-session space/activation change, and clearing would lose
