@@ -2,7 +2,7 @@ name: CI Build Check
 
 on:
   push:
-    branches: [master, beta]
+    branches: [master, beta, franklin]
     paths-ignore:
       - 'docs/**'
       - 'plans/**'
@@ -13,6 +13,7 @@ on:
       - 'docs/**'
       - 'plans/**'
       - '**/*.md'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -220,7 +221,8 @@ jobs:
       # Pull requests build arm64 only to keep the Release (WMO) compile short; the
       # SIL optimizer is arch-independent, so optimizer crashes still surface.
       # Pushes to master/beta build universal exactly like release-publish.yml.
-      BUILD_MODE: ${{ github.event_name == 'pull_request' && 'arm64' || 'universal' }}
+      # The franklin fork branch builds arm64 only: its artifact goes to one Apple silicon Mac.
+      BUILD_MODE: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/franklin') && 'arm64' || 'universal' }}
 
     steps:
       - name: Checkout
@@ -330,3 +332,22 @@ jobs:
               fi
             done
           done
+
+      # Fork branch only: ship the unsigned Release app as an artifact. It is
+      # signed locally (Developer ID, fixed designated requirement) on install.
+      - name: Package unsigned app
+        if: github.ref == 'refs/heads/franklin'
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release/Snapzy.app"
+          mkdir -p build/artifact
+          ditto -c -k --keepParent "$APP_PATH" build/artifact/Snapzy.app.zip
+          echo "${GITHUB_SHA}" > build/artifact/COMMIT
+
+      - name: Upload unsigned app
+        if: github.ref == 'refs/heads/franklin'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Snapzy-franklin-${{ github.sha }}
+          path: build/artifact
+          retention-days: 30
