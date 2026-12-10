@@ -120,6 +120,9 @@ struct SnapzyDeepLinkHandler {
     case .runAutomation(let ref):
       runAutomation(ref, url: url)
     case .share(let files):
+      // OpenYoink waits for this to know Snapzy took the request (an older Snapzy
+      // never posts it). No payload: other apps can observe it.
+      Self.postShareReceived()
       // Media only (images, GIFs, videos): see ImmichShareCoordinator.isShareable.
       ImmichShareCoordinator.shared.shareFromDeepLink(paths: files)
     case .importAutomation(let remote):
@@ -127,6 +130,19 @@ struct SnapzyDeepLinkHandler {
       AutomationImportCoordinator.shared.open(remoteURL: remote)
       NSApp.activate(ignoringOtherApps: true)
     }
+  }
+
+  static let shareReceivedNotification = Notification.Name("com.franklintra.snapzy.share.received")
+
+  /// Tells the app that sent a `snapzy://share` link that Snapzy accepted it,
+  /// before the upload starts.
+  static func postShareReceived() {
+    DistributedNotificationCenter.default().postNotificationName(
+      shareReceivedNotification,
+      object: nil,
+      userInfo: nil,
+      deliverImmediately: true
+    )
   }
 
   /// Runs only automations that allow other apps. Files are never taken from a
