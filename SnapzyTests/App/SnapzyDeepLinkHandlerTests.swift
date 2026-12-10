@@ -27,6 +27,8 @@ final class SnapzyDeepLinkHandlerTests: XCTestCase {
       ("snapzy://record/screen", .recordScreen),
       ("snapzy://record/application", .recordApplication),
       ("snapzy://open/annotate", .openAnnotate),
+      ("snapzy://open/annotate?file=/tmp/a.png", .openAnnotateFile(URL(fileURLWithPath: "/tmp/a.png"))),
+      ("snapzy://open-annotate?filepath=/tmp/b.png", .openAnnotateFile(URL(fileURLWithPath: "/tmp/b.png"))),
       ("snapzy://open/combine", .openCombine([])),
       ("snapzy://open/video-editor", .openVideoEditor),
       ("snapzy://open/cloud-uploads", .openCloudUploads),

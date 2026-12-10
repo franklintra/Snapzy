@@ -82,6 +82,17 @@ struct SnapzyDeepLinkHandler {
     case .openAnnotate:
       AnnotateManager.shared.openEmptyAnnotation()
       NSApp.activate(ignoringOtherApps: true)
+    case .openAnnotateFile(let fileURL):
+      // Opens a local image in the editor only: nothing is uploaded or sent anywhere.
+      guard FileManager.default.isReadableFile(atPath: fileURL.path),
+            NSImage(contentsOf: fileURL) != nil else {
+        DiagnosticLogger.shared.log(.warning, .action, "Annotate deeplink file is not a readable image")
+        AnnotateManager.shared.openEmptyAnnotation()
+        NSApp.activate(ignoringOtherApps: true)
+        return
+      }
+      AnnotateManager.shared.openAnnotation(url: fileURL)
+      NSApp.activate(ignoringOtherApps: true)
     case .openCombine(let fileURLs):
       if fileURLs.count >= 2 {
         AnnotateManager.shared.openCombineImages(urls: fileURLs)
@@ -146,6 +157,8 @@ enum SnapzyDeepLinkAction: Equatable {
   case recordScreen
   case recordApplication
   case openAnnotate
+  /// `snapzy://open/annotate?file=<path>` (or `filepath=`) opens one local image.
+  case openAnnotateFile(URL)
   case openCombine([URL])
   case openVideoEditor
   case openCloudUploads
@@ -201,7 +214,12 @@ enum SnapzyDeepLinkAction: Equatable {
     case "record/application", "record/window", "application-recording", "window-recording", "recording/window":
       self = .recordApplication
     case "open/annotate", "annotate", "open-annotate":
-      self = .openAnnotate
+      // `?file=` (or CleanShot's `?filepath=`) opens that image instead of an empty editor.
+      if let fileURL = Self.annotateFileURL(from: components) {
+        self = .openAnnotateFile(fileURL)
+      } else {
+        self = .openAnnotate
+      }
     case "open/combine", "combine", "combine-images", "open-combine":
       self = .openCombine(Self.combineFileURLs(from: components))
     case "open/video-editor", "video-editor", "edit-video", "open-video-editor":
@@ -255,6 +273,7 @@ enum SnapzyDeepLinkAction: Equatable {
     case .recordScreen: return "recordScreen"
     case .recordApplication: return "recordApplication"
     case .openAnnotate: return "openAnnotate"
+    case .openAnnotateFile: return "openAnnotateFile"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
     case .openCloudUploads: return "openCloudUploads"
@@ -297,6 +316,18 @@ enum SnapzyDeepLinkAction: Equatable {
       .value?
       .lowercased()
     return mode == "fullscreen" ? .captureDelayedFullscreen : .captureDelayed
+  }
+
+  private static func annotateFileURL(from components: URLComponents?) -> URL? {
+    guard let value = components?.queryItems?
+      .first(where: { ["file", "filepath"].contains($0.name.lowercased()) })?
+      .value?
+      .trimmingCharacters(in: .whitespacesAndNewlines),
+      !value.isEmpty else { return nil }
+    if let url = URL(string: value), url.isFileURL {
+      return url.standardizedFileURL
+    }
+    return URL(fileURLWithPath: (value as NSString).expandingTildeInPath).standardizedFileURL
   }
 
   private static func combineFileURLs(from components: URLComponents?) -> [URL] {
