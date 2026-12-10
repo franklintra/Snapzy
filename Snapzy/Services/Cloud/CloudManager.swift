@@ -950,8 +950,22 @@ final class CloudManager: ObservableObject {
         "Cloud delete failed",
         context: ["provider": record.providerType.rawValue, "fileName": record.fileName]
       )
+      // The link may still be live: keep the record and retry the delete.
+      ImmichUploadQueue.shared.enqueueDelete(record: record, error: error)
       throw error
     }
+  }
+
+  /// Deletes one cloud object through the current provider. Used by the offline queue.
+  func deleteRemoteObject(key: String) async throws {
+    guard let provider = createProvider() else { throw CloudError.notConfigured }
+    try await provider.delete(key: key)
+  }
+
+  /// A queued delete succeeded: the record and its thumbnail can go.
+  func finishPendingDelete(recordID: UUID) {
+    CloudUploadHistoryStore.shared.remove(id: recordID)
+    cleanupThumbnail(recordId: recordID)
   }
 
   /// Delete a cloud object by key only.
@@ -984,8 +998,9 @@ final class CloudManager: ObservableObject {
     }
   }
 
-  /// Delete all objects from cloud storage and clear local records.
-  /// Continues on individual failures to delete as many as possible.
+  /// Delete all objects from cloud storage and clear their local records.
+  /// Continues on individual failures. A record whose cloud delete failed stays, marked
+  /// as a pending delete in the offline queue, because its link may still be live.
   func deleteAllFromCloud(records: [CloudUploadRecord]) async throws {
     guard let provider = createProvider() else {
       DiagnosticLogger.shared.log(.warning, .cloud, "Bulk cloud delete requested while provider is not configured")
@@ -998,39 +1013,31 @@ final class CloudManager: ObservableObject {
       "Bulk cloud delete started",
       context: ["recordCount": "\(records.count)"]
     )
-    var lastError: Error?
-    var failedCount = 0
-    for record in records {
-      // imgbb and custom uploaders have no delete API; opening one delete page per record
-      // would flood the browser.
-      guard record.providerType.supportsRemoteDelete else { continue }
-      do {
-        try await provider.delete(key: record.key)
-      } catch {
-        logger.error("Failed to delete \(record.key): \(error.localizedDescription)")
-        failedCount += 1
-        DiagnosticLogger.shared.logError(
-          .cloud,
-          error,
-          "Cloud item delete failed during bulk delete",
-          context: ["provider": record.providerType.rawValue, "fileName": record.fileName]
-        )
-        lastError = error
-      }
+    let outcome = await CloudBulkDelete.run(records: records) { record in
+      try await provider.delete(key: record.key)
     }
-    for record in records {
+    for record in outcome.removed {
+      CloudUploadHistoryStore.shared.remove(id: record.id)
       cleanupThumbnail(recordId: record.id)
     }
-    CloudUploadHistoryStore.shared.removeAll()
-    logger.info("Bulk delete completed: \(records.count) records")
+    for failure in outcome.failed {
+      logger.error("Failed to delete \(failure.record.key): \(failure.error.localizedDescription)")
+      DiagnosticLogger.shared.logError(
+        .cloud,
+        failure.error,
+        "Cloud item delete failed during bulk delete; record kept",
+        context: ["provider": failure.record.providerType.rawValue, "fileName": failure.record.fileName]
+      )
+      ImmichUploadQueue.shared.enqueueDelete(record: failure.record, error: failure.error)
+    }
     DiagnosticLogger.shared.log(
-      failedCount == 0 ? .info : .warning,
+      outcome.failed.isEmpty ? .info : .warning,
       .cloud,
       "Bulk cloud delete completed",
-      context: ["recordCount": "\(records.count)", "failedCount": "\(failedCount)"]
+      context: ["recordCount": "\(records.count)", "failedCount": "\(outcome.failed.count)"]
     )
 
-    if let lastError = lastError {
+    if let lastError = outcome.failed.last?.error {
       throw lastError
     }
   }
@@ -1318,5 +1325,44 @@ final class CloudManager: ObservableObject {
     case .immichAPIKey:
       return "immichAPIKey"
     }
+  }
+}
+
+// MARK: - Bulk Delete
+
+/// Which records a bulk delete may drop. A record goes only when its cloud object is
+/// gone, or when its provider has no delete API (imgbb, custom uploaders), so nothing
+/// more can be done from here.
+@MainActor
+enum CloudBulkDelete {
+  struct Failure {
+    let record: CloudUploadRecord
+    let error: Error
+  }
+
+  struct Outcome {
+    var removed: [CloudUploadRecord] = []
+    var failed: [Failure] = []
+  }
+
+  static func run(
+    records: [CloudUploadRecord],
+    delete: (CloudUploadRecord) async throws -> Void
+  ) async -> Outcome {
+    var outcome = Outcome()
+    for record in records {
+      // No delete API: opening one delete page per record would flood the browser.
+      guard record.providerType.supportsRemoteDelete else {
+        outcome.removed.append(record)
+        continue
+      }
+      do {
+        try await delete(record)
+        outcome.removed.append(record)
+      } catch {
+        outcome.failed.append(Failure(record: record, error: error))
+      }
+    }
+    return outcome
   }
 }

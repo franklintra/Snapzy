@@ -20977,6 +20977,57 @@
           }
         }
       }
+    },
+    "cloud.immich.pending-delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion pending"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppression en attente"
+          }
+        }
+      }
+    },
+    "cloud.immich.pending-delete-row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion pending: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppression en attente : %@"
+          }
+        }
+      }
+    },
+    "cloud.immich.delete-kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link may still be online, so the item stays and the delete is retried. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le lien est peut-être encore en ligne : l’élément reste et la suppression sera réessayée. %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

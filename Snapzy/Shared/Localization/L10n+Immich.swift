@@ -126,6 +126,27 @@ extension L10n {
       defaultValue: "Remove from queue",
       comment: "Button that drops a queued share"
     )
+    static let pendingDelete = string(
+      "cloud.immich.pending-delete",
+      defaultValue: "Deletion pending",
+      comment: "Badge on an uploaded item whose cloud delete failed and is retried"
+    )
+    static func pendingDeleteRow(_ fileName: String) -> String {
+      format(
+        "cloud.immich.pending-delete-row",
+        defaultValue: "Deletion pending: %@",
+        comment: "Uploads window queue row for a delete that waits; %@ is the file name",
+        fileName
+      )
+    }
+    static func deleteKept(_ message: String) -> String {
+      format(
+        "cloud.immich.delete-kept",
+        defaultValue: "The link may still be online, so the item stays and the delete is retried. %@",
+        comment: "Error after a cloud delete failed; %@ is the lower-level error message",
+        message
+      )
+    }
     static let nothingToShare = string(
       "cloud.immich.nothing-to-share",
       defaultValue: "Nothing to share: only images, GIFs, and videos can be shared.",

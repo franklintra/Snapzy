@@ -766,7 +766,8 @@ struct CloudUploadHistoryView: View {
           CloudUploadExpandedCardView(
             record: record,
             isDeleting: isDeleting,
-            backgroundStyle: backgroundStyle
+            backgroundStyle: backgroundStyle,
+            pendingDelete: immichQueue.pendingDelete(recordID: record.id)
           ) {
             deleteRecord(record)
           }
@@ -788,13 +789,20 @@ struct CloudUploadHistoryView: View {
   // MARK: - Actions
 
   private func deleteRecord(_ record: CloudUploadRecord) {
+    // A delete already waits in the queue: retry it there instead of starting another.
+    if let pending = immichQueue.pendingDelete(recordID: record.id) {
+      immichQueue.retry(id: pending.id)
+      return
+    }
     isDeleting = true
     deleteError = nil
     Task {
       do {
         try await cloudManager.deleteFromCloud(record: record)
       } catch {
-        deleteError = L10n.PreferencesCloudHistory.failedToDelete(record.fileName, error.localizedDescription)
+        deleteError = L10n.Immich.deleteKept(
+          L10n.PreferencesCloudHistory.failedToDelete(record.fileName, error.localizedDescription)
+        )
       }
       isDeleting = false
     }
@@ -808,7 +816,9 @@ struct CloudUploadHistoryView: View {
       do {
         try await cloudManager.deleteAllFromCloud(records: records)
       } catch {
-        deleteError = L10n.PreferencesCloudHistory.someFilesCouldNotBeDeleted(error.localizedDescription)
+        deleteError = L10n.Immich.deleteKept(
+          L10n.PreferencesCloudHistory.someFilesCouldNotBeDeleted(error.localizedDescription)
+        )
       }
       isDeleting = false
     }
@@ -846,7 +856,7 @@ private struct ImmichQueueStrip: View {
               .foregroundColor(job.isStalled ? .orange : .secondary)
               .font(.system(size: 11))
             VStack(alignment: .leading, spacing: 1) {
-              Text(verbatim: job.fileName)
+              Text(job.isDelete ? L10n.Immich.pendingDeleteRow(job.fileName) : job.fileName)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -888,6 +898,8 @@ private struct CloudUploadExpandedCardView: View {
   let record: CloudUploadRecord
   let isDeleting: Bool
   let backgroundStyle: HistoryBackgroundStyle
+  /// Set when this item's cloud delete failed and waits in the queue.
+  var pendingDelete: ImmichUploadJob? = nil
   let onDelete: () -> Void
 
   @Environment(\.colorScheme) private var colorScheme
@@ -911,7 +923,13 @@ private struct CloudUploadExpandedCardView: View {
             .fill(Color.secondary.opacity(0.38))
             .frame(width: 3, height: 3)
           Text(record.formattedFileSize)
-          if record.isExpired {
+          if let pendingDelete {
+            Spacer(minLength: 0)
+            Text(L10n.Immich.pendingDelete)
+              .font(.system(size: 9.5, weight: .semibold))
+              .foregroundColor(.orange)
+              .help(pendingDelete.lastError ?? "")
+          } else if record.isExpired {
             Spacer(minLength: 0)
             Text(L10n.PreferencesCloudHistory.expired)
               .font(.system(size: 9.5, weight: .semibold))

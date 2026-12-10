@@ -5,6 +5,8 @@
 //  Offline queue for Immich shares. When the server can't be reached, the share waits
 //  here (persisted to disk, so it survives a quit), is retried when the network comes
 //  back or after a backoff, and once it succeeds the link is copied and the user is told.
+//  A cloud delete that failed waits here too: its Uploads record stays (marked as a
+//  pending delete, with the error) until the link is really gone.
 //
 
 import AppKit
@@ -28,7 +30,12 @@ nonisolated struct ImmichUploadJob: Codable, Identifiable, Equatable {
   /// True once a retry failed for a reason the network won't fix (file gone, key
   /// rejected). The job stays listed until the user retries or removes it.
   var isStalled: Bool
+  /// Set on a pending delete: the cloud key to delete. Nil on a share.
+  var deleteKey: String? = nil
+  /// The Uploads record a pending delete removes once the cloud delete succeeds.
+  var recordID: UUID? = nil
 
+  var isDelete: Bool { deleteKey != nil }
   var fileURL: URL { URL(fileURLWithPath: filePath) }
   var fileName: String { fileURL.lastPathComponent }
 
@@ -40,6 +47,13 @@ nonisolated struct ImmichUploadJob: Codable, Identifiable, Equatable {
     self.nextAttemptAt = createdAt
     self.lastError = lastError
     self.isStalled = false
+  }
+
+  /// A pending delete of an uploaded item. `filePath` only carries the name for display.
+  init(id: UUID = UUID(), deleting record: CloudUploadRecord, createdAt: Date = Date(), lastError: String? = nil) {
+    self.init(id: id, fileURL: URL(fileURLWithPath: record.fileName), createdAt: createdAt, lastError: lastError)
+    self.deleteKey = record.key
+    self.recordID = record.id
   }
 }
 
@@ -99,6 +113,15 @@ final class ImmichUploadQueue: ObservableObject {
   /// Uploads one queued file without queueing it again. Replaced in tests.
   var uploader: (URL) async throws -> CloudUploadResult = { url in
     try await CloudManager.shared.upload(fileURL: url, queueWhenOffline: false)
+  }
+  /// Deletes one cloud object without queueing it again. Replaced in tests.
+  var deleter: (String) async throws -> Void = { key in
+    try await CloudManager.shared.deleteRemoteObject(key: key)
+  }
+  /// Called after a pending delete succeeds: drops the Uploads record. Replaced in tests.
+  var onDeleted: (ImmichUploadJob) -> Void = { job in
+    guard let recordID = job.recordID else { return }
+    CloudManager.shared.finishPendingDelete(recordID: recordID)
   }
   /// Called after a queued share succeeds. Replaced in tests.
   var onCompleted: (ImmichUploadJob, CloudUploadResult) -> Void = { job, result in
@@ -174,6 +197,35 @@ final class ImmichUploadQueue: ObservableObject {
     scheduleWake()
   }
 
+  /// Keeps a failed cloud delete until it succeeds. A connectivity failure retries on
+  /// its own; any other failure waits for Retry, with the error shown.
+  func enqueueDelete(record: CloudUploadRecord, error: Error) {
+    let retriesAlone = ImmichUploadRetryPolicy.isConnectivityError(error)
+    if let index = jobs.firstIndex(where: { $0.recordID == record.id }) {
+      jobs[index].lastError = error.localizedDescription
+      jobs[index].isStalled = !retriesAlone
+    } else {
+      var job = ImmichUploadJob(deleting: record, createdAt: now(), lastError: error.localizedDescription)
+      job.attempts = 1
+      job.nextAttemptAt = now().addingTimeInterval(ImmichUploadRetryPolicy.delay(afterAttempt: 1))
+      job.isStalled = !retriesAlone
+      jobs.append(job)
+    }
+    save()
+    DiagnosticLogger.shared.log(
+      .warning,
+      .cloud,
+      "Cloud delete pending; record kept",
+      context: ["fileName": record.fileName, "retriesAlone": "\(retriesAlone)"]
+    )
+    scheduleWake()
+  }
+
+  /// The pending delete of an Uploads record, if any.
+  func pendingDelete(recordID: UUID) -> ImmichUploadJob? {
+    jobs.first { $0.recordID == recordID }
+  }
+
   func retry(id: UUID) {
     guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
     jobs[index].isStalled = false
@@ -225,6 +277,14 @@ final class ImmichUploadQueue: ObservableObject {
     for id in dueIDs {
       guard let job = jobs.first(where: { $0.id == id }) else { continue }
       do {
+        if let key = job.deleteKey {
+          try await deleter(key)
+          jobs.removeAll { $0.id == id }
+          save()
+          DiagnosticLogger.shared.log(.info, .cloud, "Pending cloud delete completed", context: ["fileName": job.fileName])
+          onDeleted(job)
+          continue
+        }
         guard FileManager.default.fileExists(atPath: job.filePath) else {
           throw CloudError.fileNotFound(job.fileURL)
         }
@@ -248,7 +308,12 @@ final class ImmichUploadQueue: ObservableObject {
         }
         jobs[index].isStalled = true
         save()
-        DiagnosticLogger.shared.logError(.cloud, error, "Immich queued share stopped; needs the user", context: ["fileName": job.fileName])
+        DiagnosticLogger.shared.logError(
+          .cloud,
+          error,
+          job.isDelete ? "Pending cloud delete stopped; needs the user" : "Immich queued share stopped; needs the user",
+          context: ["fileName": job.fileName]
+        )
       }
     }
   }
