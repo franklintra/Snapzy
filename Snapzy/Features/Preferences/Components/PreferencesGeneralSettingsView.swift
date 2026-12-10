@@ -152,8 +152,9 @@ struct GeneralSettingsView: View {
     CrashReportService.bugReportURL.absoluteString.replacingOccurrences(of: "https://", with: "")
   }
 
+  /// Fork: shows the local diagnostic logs instead of opening the upstream report page.
   private func openBugReportPage() {
-    NSWorkspace.shared.open(CrashReportService.bugReportURL)
+    CrashReportService.revealLocalDiagnostics()
   }
 }
 
