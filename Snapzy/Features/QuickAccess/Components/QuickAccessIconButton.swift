@@ -32,13 +32,15 @@ struct QuickAccessIconButton: View {
         isPressed = false
       }
     }) {
+      // Fork: CleanShot X style, a light round button with a dark glyph.
       Image(systemName: icon)
-        .font(.system(size: 10, weight: .bold))
-        .foregroundColor(.white.opacity(isEnabled ? 1 : 0.7))
-        .frame(width: 20, height: 20)
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundColor(.black.opacity(isEnabled ? 0.8 : 0.4))
+        .frame(width: 22, height: 22)
         .background(
           Circle()
             .fill(buttonBackgroundColor)
+            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
         )
         .scaleEffect(isPressed ? 0.85 : 1.0)
     }
@@ -65,13 +67,13 @@ struct QuickAccessIconButton: View {
 
   private var buttonBackgroundColor: Color {
     if !isEnabled {
-      return Color.black.opacity(0.4)
+      return Color.white.opacity(0.55)
     } else if isPressed {
-      return Color.white.opacity(0.5)
+      return Color.white.opacity(0.7)
     } else if isHovering {
-      return Color.white.opacity(0.35)
+      return Color.white
     } else {
-      return Color.black.opacity(0.6)
+      return Color.white.opacity(0.88)
     }
   }
 }

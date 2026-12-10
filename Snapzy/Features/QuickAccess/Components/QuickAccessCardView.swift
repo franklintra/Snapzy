@@ -562,7 +562,8 @@ struct QuickAccessCardView: View {
       .aspectRatio(contentMode: .fill)
       .frame(width: scaledWidth, height: scaledHeight)
       .clipped()
-      .blur(radius: isHovering ? 2 : 0)
+      // Fork: CleanShot X keeps the thumbnail sharp under the hover controls.
+      .blur(radius: 0)
       .contentShape(Rectangle())
       .allowsHitTesting(false)
   }
@@ -610,7 +611,7 @@ struct QuickAccessCardView: View {
     ZStack {
       // Dimming overlay
       RoundedRectangle(cornerRadius: cornerRadius)
-        .fill(Color.black.opacity(0.4))
+        .fill(Color.black.opacity(0.3))
 
       // Action buttons with stagger effect
       VStack(spacing: 8) {
