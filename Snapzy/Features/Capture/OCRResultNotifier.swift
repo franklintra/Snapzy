@@ -54,14 +54,15 @@ final class OCRResultNotifier {
       // With notifications turned off, a successful OCR reports nothing — the text is on
       // the clipboard. This matches the behavior when the preference was off before.
       guard notificationsEnabled else { return }
+      // Fork: CleanShot X's wording ("Text has been copied").
       AppToastManager.shared.show(
-        message: L10n.Common.copiedToClipboard,
+        message: L10n.OCR.notificationCopiedTitle,
         style: .success,
         position: .bottomCenter
       )
     case .noText:
       AppToastManager.shared.show(
-        message: L10n.OCR.noTextFound,
+        message: L10n.OCR.notificationNoTextTitle,
         style: .warning,
         position: .bottomCenter
       )

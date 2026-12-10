@@ -10223,7 +10223,7 @@ nonisolated enum L10n {
     )
     static let notificationNoTextTitle = string(
       "ocr.notification-no-text-title",
-      defaultValue: "No Text Detected",
+      defaultValue: "No text detected",
       comment: "System notification title shown when OCR finds no readable text"
     )
     static let notificationNoTextBody = string(

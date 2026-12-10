@@ -2013,7 +2013,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texte copié"
+            "value": "Le texte a été copié"
           }
         },
         "he": {
@@ -2285,7 +2285,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Text Detected"
+            "value": "No text detected"
           }
         },
         "es": {
