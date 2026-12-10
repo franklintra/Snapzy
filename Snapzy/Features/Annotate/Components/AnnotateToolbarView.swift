@@ -402,6 +402,12 @@ enum AnnotateToolbarCollapseLayout {
 /// on every resize frame, but state is written only when the visible-tool count crosses a
 /// threshold, so the parent toolbar never re-renders during a resize and this row re-renders
 /// only a handful of times across the whole drag.
+/// Holds the last measured row width without triggering a view update.
+/// Kept outside the generic row: nested in it, Swift 6.3.3's -O inliner crashes on its deinit.
+private final class AnnotateToolbarWidthBox {
+  var value: CGFloat = .greatestFiniteMagnitude
+}
+
 private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing: View>: View {
   let state: AnnotateState
   let items: [AnnotateToolbarCollapsibleItem]
@@ -411,7 +417,7 @@ private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing
   @ViewBuilder let trailing: () -> Trailing
 
   /// Latest measured width. A reference box, so writing it on every frame invalidates nothing.
-  @State private var widthBox = WidthBox()
+  @State private var widthBox = AnnotateToolbarWidthBox()
   /// `nil` until first measured: everything is shown.
   @State private var visibleCount: Int?
 
@@ -472,9 +478,6 @@ private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing
     }
   }
 
-  private final class WidthBox {
-    var value: CGFloat = .greatestFiniteMagnitude
-  }
 }
 
 /// "More" pull-down holding collapsed tools. When the active tool lives in the menu, the button
