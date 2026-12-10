@@ -2878,6 +2878,8 @@ final class AreaSelectionOverlayView: NSView {
   private var horizontalCrosshairLayer: CAShapeLayer!
   private var verticalCrosshairLayer: CAShapeLayer!
   private var selectionBorderLayer: CAShapeLayer!
+  /// Fork: window-capture hover tint (CleanShot X tints the window instead of dimming the rest).
+  private var windowHighlightLayer: CAShapeLayer!
   private var crosshairIndicatorLayer: CAShapeLayer!
   /// Drawn replacement for the system cursor in live-passthrough sessions (the legacy
   /// cursor image is drawn at the pointer — pixel-parity with the window-event path's
@@ -3007,6 +3009,13 @@ final class AreaSelectionOverlayView: NSView {
     insideSelectionOverlayLayer.isHidden = true
     insideSelectionOverlayLayer.actions = disabledActions
     rootLayer.addSublayer(insideSelectionOverlayLayer)
+
+    windowHighlightLayer = CAShapeLayer()
+    windowHighlightLayer.fillColor = NSColor.systemBlue.withAlphaComponent(0.28).cgColor
+    windowHighlightLayer.strokeColor = nil
+    windowHighlightLayer.isHidden = true
+    windowHighlightLayer.actions = disabledActions
+    rootLayer.addSublayer(windowHighlightLayer)
 
     // Horizontal crosshair line (hidden - using compact indicator instead)
     horizontalCrosshairLayer = CAShapeLayer()
@@ -4282,6 +4291,9 @@ final class AreaSelectionOverlayView: NSView {
     resetSelection: Bool = true
   ) {
     self.interactionMode = interactionMode
+    if interactionMode != .applicationWindow {
+      setWindowTint(nil)
+    }
     if resetSelection {
       self.resetSelection()
     } else {
@@ -4539,6 +4551,19 @@ final class AreaSelectionOverlayView: NSView {
     renderHighlight(localRect: highlightScreenRect.map { convertToLocalRect($0).intersection(bounds) })
   }
 
+  /// Fork: tint `localRect` blue and hide the dim, or restore the dim when `nil`.
+  private func setWindowTint(_ localRect: CGRect?) {
+    guard let windowHighlightLayer else { return }
+    if let localRect {
+      windowHighlightLayer.path = CGPath(rect: localRect, transform: nil)
+      windowHighlightLayer.isHidden = false
+      dimLayer.opacity = 0
+    } else {
+      windowHighlightLayer.isHidden = true
+      dimLayer.opacity = 1
+    }
+  }
+
   /// Draw the selection border and dim cutout around `localRect`, or clear them when `nil`.
   /// Shared by window/element highlighting and the `.fullDisplay` whole-display highlight.
   private func renderHighlight(localRect: CGRect?) {
@@ -4550,7 +4575,14 @@ final class AreaSelectionOverlayView: NSView {
     verticalCrosshairLayer.isHidden = true
     hideSizeIndicator()
 
-    if let localRect {
+    let tintsWindow = interactionMode == .applicationWindow
+    setWindowTint(tintsWindow ? localRect.flatMap { $0.isEmpty ? nil : $0 } : nil)
+
+    if let localRect, tintsWindow, !localRect.isEmpty {
+      selectionBorderLayer.isHidden = true
+      dimLayer.mask = nil
+      insideSelectionOverlayLayer.isHidden = true
+    } else if let localRect {
       if localRect.isEmpty {
         selectionBorderLayer.isHidden = true
         dimLayer.mask = nil
