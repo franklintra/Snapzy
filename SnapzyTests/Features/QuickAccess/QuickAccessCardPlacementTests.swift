@@ -14,14 +14,14 @@ final class QuickAccessCardPlacementTests: XCTestCase {
   private let visible = CGRect(x: 0, y: 79, width: 1728, height: 1005)
   private let panelSize = CGSize(
     width: QuickAccessLayout.cardWidth + QuickAccessLayout.containerPadding * 2,
-    height: QuickAccessLayout.cardHeight + QuickAccessLayout.containerPadding * 2
+    height: QuickAccessLayout.cardHeight + QuickAccessLayout.containerVerticalPadding
   )
 
   /// The single card's frame inside a panel placed at `origin`.
   private func cardFrame(panelOrigin origin: CGPoint) -> CGRect {
     CGRect(
       x: origin.x + QuickAccessLayout.containerPadding,
-      y: origin.y + QuickAccessLayout.containerPadding,
+      y: origin.y + QuickAccessLayout.containerBottomPadding,
       width: QuickAccessLayout.cardWidth,
       height: QuickAccessLayout.cardHeight
     )

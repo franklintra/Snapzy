@@ -40,9 +40,10 @@ enum QuickAccessPosition: String, CaseIterable, Codable {
 
   func panelOrigin(for size: CGSize, in frame: CGRect) -> CGPoint {
     let insetX = QuickAccessLayout.panelScreenInsetX
-    let insetY = QuickAccessLayout.panelScreenInsetY
     let x = isLeftSide ? frame.minX + insetX : frame.maxX - size.width - insetX
-    let y = isTopSide ? frame.maxY - size.height - insetY : frame.minY + insetY
+    let y = isTopSide
+      ? frame.maxY - size.height - QuickAccessLayout.panelScreenInsetTop
+      : frame.minY + QuickAccessLayout.panelScreenInsetBottom
     return CGPoint(x: x, y: y)
   }
 

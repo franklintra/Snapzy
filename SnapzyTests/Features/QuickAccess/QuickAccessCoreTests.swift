@@ -1729,7 +1729,7 @@ final class QuickAccessCoreTests: XCTestCase {
     let panelHeight =
       QuickAccessLayout.scaledCardHeight(1) * 5
       + QuickAccessLayout.cardSpacing * 4
-      + QuickAccessLayout.containerPadding * 2
+      + QuickAccessLayout.containerVerticalPadding
     let panel = QuickAccessPanel(
       contentRect: NSRect(x: 100, y: 100, width: 204, height: panelHeight)
     )
@@ -1739,7 +1739,7 @@ final class QuickAccessCoreTests: XCTestCase {
 
     XCTAssertEqual(
       QuickAccessPanel.interactiveContentHeight(itemCount: 1, scale: 1, panelHeight: panelHeight),
-      QuickAccessLayout.cardHeight + QuickAccessLayout.containerPadding * 2,
+      QuickAccessLayout.cardHeight + QuickAccessLayout.containerVerticalPadding,
       accuracy: 0.001
     )
     XCTAssertTrue(panel.containsInteractivePoint(NSPoint(x: 150, y: 120)))
@@ -1753,14 +1753,14 @@ final class QuickAccessCoreTests: XCTestCase {
     let panelHeight =
       QuickAccessLayout.scaledCardHeight(1) * 5
       + QuickAccessLayout.cardSpacing * 4
-      + QuickAccessLayout.containerPadding * 2
+      + QuickAccessLayout.containerVerticalPadding
     let panel = QuickAccessPanel(
       contentRect: NSRect(x: 100, y: 100, width: 204, height: panelHeight)
     )
     defer { panel.close() }
 
     panel.updatePassthroughRegion(itemCount: 1, scale: 1)
-    let cardsTop = panel.frame.minY + QuickAccessLayout.cardHeight + QuickAccessLayout.containerPadding * 2
+    let cardsTop = panel.frame.minY + QuickAccessLayout.cardHeight + QuickAccessLayout.containerVerticalPadding
 
     // On the card.
     XCTAssertFalse(panel.shouldPassMouseThrough(at: NSPoint(x: 150, y: 150)))

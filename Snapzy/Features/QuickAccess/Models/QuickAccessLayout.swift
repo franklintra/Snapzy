@@ -44,9 +44,12 @@ enum QuickAccessLayout {
   /// Drag-out image width as a share of the card width.
   static let dragImageWidthRatio: CGFloat = 0.76
 
-  /// Padding around the card stack, room for the card's two shadows (the ambient
-  /// one blurs 30 pt).
-  static let containerPadding: CGFloat = 32
+  /// Padding beside and above the card stack, room for the card's shadows.
+  static let containerPadding: CGFloat = 40
+  /// Padding below the stack. Fork: CleanShot X's shadow falls about 56 pt below
+  /// the card.
+  static let containerBottomPadding: CGFloat = 64
+  static var containerVerticalPadding: CGFloat { containerPadding + containerBottomPadding }
 
   /// Fork: where CleanShot X puts the card: 40 pt from the side of the screen and
   /// 21 pt from the top or bottom of the visible frame (above the Dock).
@@ -56,7 +59,8 @@ enum QuickAccessLayout {
   /// The panel's offset from the visible frame, so the card lands on those margins.
   /// Negative vertically: the transparent shadow room may overlap the Dock.
   static let panelScreenInsetX: CGFloat = cardScreenMarginX - containerPadding
-  static let panelScreenInsetY: CGFloat = cardScreenMarginY - containerPadding
+  static let panelScreenInsetBottom: CGFloat = cardScreenMarginY - containerBottomPadding
+  static let panelScreenInsetTop: CGFloat = cardScreenMarginY - containerPadding
 
   /// Fork: CleanShot X slides each new card in from 24 pt toward the screen edge
   /// while it fades in, with a small overshoot.

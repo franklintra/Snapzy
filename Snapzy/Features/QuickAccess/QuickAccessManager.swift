@@ -1538,7 +1538,7 @@ final class QuickAccessManager: ObservableObject {
     let height =
       CGFloat(itemCount) * cardH
         + CGFloat(itemCount - 1) * QuickAccessLayout.cardSpacing
-        + QuickAccessLayout.containerPadding * 2
+        + QuickAccessLayout.containerVerticalPadding
     let width = cardW + QuickAccessLayout.containerPadding * 2
     return CGSize(width: width, height: height)
   }

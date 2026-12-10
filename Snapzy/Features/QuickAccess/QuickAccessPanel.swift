@@ -103,7 +103,7 @@ final class QuickAccessPanel: NSPanel {
     guard visibleItemCount > 0 else { return true }
     // The shadow room under the bottom card overlaps the Dock (CleanShot X puts the
     // card 21 pt above it): never take the Dock's clicks.
-    if Self.isOutsideVisibleFrame(screenPoint, of: screen) { return true }
+    if frame.contains(screenPoint), Self.isOutsideVisibleFrame(screenPoint, of: screen) { return true }
 
     let cardsTop = frame.minY + Self.interactiveContentHeight(
       itemCount: visibleItemCount,
@@ -125,7 +125,7 @@ final class QuickAccessPanel: NSPanel {
     let scale = max(0.1, scale)
     let cardHeight = QuickAccessLayout.scaledCardHeight(scale)
     let spacing = CGFloat(max(0, itemCount - 1)) * QuickAccessLayout.cardSpacing
-    let contentHeight = CGFloat(itemCount) * cardHeight + spacing + QuickAccessLayout.containerPadding * 2
+    let contentHeight = CGFloat(itemCount) * cardHeight + spacing + QuickAccessLayout.containerVerticalPadding
     return min(panelHeight, contentHeight)
   }
 
