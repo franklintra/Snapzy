@@ -35,7 +35,7 @@ struct QuickAccessCardView: View {
   @State private var optimizeButtonAnchor = QuickAccessCardAnchor()
   @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-  private let cornerRadius = Radius.card
+  private let cornerRadius = QuickAccessLayout.cardCornerRadius
 
   /// Scaled card dimensions based on overlay scale setting
   private var scaledWidth: CGFloat { QuickAccessLayout.scaledCardWidth(CGFloat(manager.overlayScale)) }
@@ -77,13 +77,16 @@ struct QuickAccessCardView: View {
       // Hover overlay with staggered buttons (hidden while swiping so it does not
       // visually fight the swipe gesture).
       if isHovering && !isSwiping && collapseSwipeProgress == 0 && canPerformCardActions && hasVisibleOverlayActions {
+        // Fork: CleanShot X cross-fades the whole hover layer (blur, dim and buttons) in
+        // about 0.13 s, with no scale and no stagger.
         hoverOverlay
-          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95)))
+          .transition(.opacity)
       }
 
       // Corner buttons (only visible on hover, hidden during cloud upload and swipe).
       if isHovering && !isSwiping && collapseSwipeProgress == 0 && canPerformCardActions && !cornerOverlayActions.isEmpty {
         cornerButtons
+          .transition(.opacity)
       }
     }
     .frame(width: scaledWidth, height: scaledHeight)
@@ -609,17 +612,23 @@ struct QuickAccessCardView: View {
 
   private var hoverOverlay: some View {
     ZStack {
-      // Dimming overlay
-      RoundedRectangle(cornerRadius: cornerRadius)
-        .fill(Color.black.opacity(0.3))
+      // Fork: CleanShot X blurs the thumbnail heavily and darkens it under the controls.
+      Image(nsImage: item.thumbnail)
+        .resizable()
+        .aspectRatio(contentMode: .fill)
+        .frame(width: scaledWidth, height: scaledHeight)
+        .blur(radius: QuickAccessLayout.hoverBlurRadius * CGFloat(manager.overlayScale), opaque: true)
+        .clipped()
+        .allowsHitTesting(false)
+      Color.black.opacity(QuickAccessLayout.hoverDimOpacity)
+        .allowsHitTesting(false)
 
-      // Action buttons with stagger effect
-      VStack(spacing: 8) {
+      VStack(spacing: QuickAccessLayout.centerButtonSpacing) {
         ForEach(Array(QuickAccessActionSlot.centerSlots.enumerated()), id: \.element) { index, slot in
           if let action = overlayAction(in: slot) {
             staggeredButton(action: action, delay: index)
           } else {
-            Color.clear.frame(height: 28)
+            Color.clear.frame(height: QuickAccessLayout.centerButtonHeight)
           }
         }
       }
@@ -635,17 +644,6 @@ struct QuickAccessCardView: View {
       .background(optimizeAnchor(for: action))
       .disabled(!isActionEnabled(action))
       .opacity(isActionEnabled(action) ? 1 : 0.6)
-      .transition(buttonTransition(delay: delay))
-  }
-
-  private func buttonTransition(delay: Int) -> AnyTransition {
-    if reduceMotion {
-      return .opacity
-    }
-    let stagger = Double(delay) * QuickAccessAnimations.buttonStaggerDelay
-    return .scale(scale: 0.6)
-      .combined(with: .opacity)
-      .animation(QuickAccessAnimations.buttonReveal.delay(stagger))
   }
 
   private var cornerButtons: some View {
@@ -676,8 +674,7 @@ struct QuickAccessCardView: View {
       helpText: actionHelpText(for: action)
     )
     .background(optimizeAnchor(for: action))
-    .transition(cornerButtonTransition(delay: delay))
-    .padding(6)
+    .padding(QuickAccessLayout.cornerButtonInset)
     .disabled(!isActionEnabled(action))
     .opacity(isActionEnabled(action) ? 1 : 0.6)
   }
@@ -688,16 +685,6 @@ struct QuickAccessCardView: View {
     if action == .optimize {
       QuickAccessCardAnchorView(anchor: optimizeButtonAnchor)
     }
-  }
-
-  private func cornerButtonTransition(delay: Int) -> AnyTransition {
-    if reduceMotion {
-      return .opacity
-    }
-    let stagger = Double(delay) * QuickAccessAnimations.buttonStaggerDelay
-    return .scale(scale: 0.5)
-      .combined(with: .opacity)
-      .animation(QuickAccessAnimations.buttonReveal.delay(stagger))
   }
 
   /// Creates drag preview for the card

@@ -23,8 +23,26 @@ enum QuickAccessLayout {
   /// Scaled card height based on user overlay scale setting
   static func scaledCardHeight(_ scale: CGFloat) -> CGFloat { cardHeight * scale }
 
-  /// Vertical spacing between cards
-  static let cardSpacing: CGFloat = 8
+  /// Vertical spacing between cards. Fork: CleanShot X leaves 10 pt between cards.
+  static let cardSpacing: CGFloat = 10
+
+  /// Fork: CleanShot X's card corner (continuous), measured on its 168 x 120 card.
+  static let cardCornerRadius: CGFloat = 15
+
+  // MARK: - Hover (CleanShot X Quick Access Overlay)
+
+  /// Blur of the thumbnail under the hover controls, in points at scale 1.
+  static let hoverBlurRadius: CGFloat = 10
+  /// Black dim over the blurred thumbnail.
+  static let hoverDimOpacity: Double = 0.6
+  /// Corner buttons: 22 pt circles, 5 pt from the card edges.
+  static let cornerButtonSize: CGFloat = 22
+  static let cornerButtonInset: CGFloat = 5
+  /// Centre buttons: 29 pt tall pills, 8 pt apart.
+  static let centerButtonHeight: CGFloat = 29
+  static let centerButtonSpacing: CGFloat = 8
+  /// Drag-out image width as a share of the card width.
+  static let dragImageWidthRatio: CGFloat = 0.76
 
   /// Padding around the card stack, room for the card shadow (radius 12 + y-offset 6).
   /// With the panel's 16 pt screen margin the card sits 40 pt from the screen edge,

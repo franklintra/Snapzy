@@ -11,7 +11,7 @@ import AppKit
 import SwiftUI
 
 struct QuickAccessCardSurface: ViewModifier {
-  var cornerRadius: CGFloat = Radius.card
+  var cornerRadius: CGFloat = QuickAccessLayout.cardCornerRadius
 
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -23,13 +23,13 @@ struct QuickAccessCardSurface: ViewModifier {
       // GPU-cached drop shadow (furthest back). Replaces per-frame SwiftUI `.shadow()`
       // blur that lagged when many stacked cards recomposited during capture-area mode.
       .background(QuickAccessCardShadowView(cornerRadius: cornerRadius))
-      // Fork: a dark hairline edge, as on CleanShot X's card.
-      .overlay(shape.strokeBorder(Color.black.opacity(0.18), lineWidth: 1))
+      // Fork: CleanShot X's 1 pt edge, measured as mid grey at 41 % over the image.
+      .overlay(shape.strokeBorder(Color(white: 0.5).opacity(0.41), lineWidth: 1))
   }
 }
 
 extension View {
-  func quickAccessCardSurface(cornerRadius: CGFloat = Radius.card) -> some View {
+  func quickAccessCardSurface(cornerRadius: CGFloat = QuickAccessLayout.cardCornerRadius) -> some View {
     modifier(QuickAccessCardSurface(cornerRadius: cornerRadius))
   }
 }

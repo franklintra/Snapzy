@@ -317,8 +317,9 @@ final class QuickAccessGestureCharacterizationTests: XCTestCase {
     XCTAssertEqual(QuickAccessActionSlot.defaultAssignments, [
       .centerTop: .copy,
       .centerBottom: .saveOrOpen,
-      .topTrailing: .dismiss,
-      .topLeading: .delete,
+      // Fork: CleanShot X's corners.
+      .topLeading: .dismiss,
+      .topTrailing: .pinToScreen,
       .bottomLeading: .edit,
       .bottomTrailing: .uploadToCloud,
     ])

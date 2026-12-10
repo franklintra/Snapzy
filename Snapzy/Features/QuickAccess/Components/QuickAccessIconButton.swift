@@ -32,17 +32,14 @@ struct QuickAccessIconButton: View {
         isPressed = false
       }
     }) {
-      // Fork: CleanShot X style, a light round button with a dark glyph.
+      // Fork: CleanShot X's corner button, a flat 22 pt light grey circle with a small
+      // black glyph.
       Image(systemName: icon)
-        .font(.system(size: 10, weight: .semibold))
-        .foregroundColor(.black.opacity(isEnabled ? 0.8 : 0.4))
-        .frame(width: 22, height: 22)
-        .background(
-          Circle()
-            .fill(buttonBackgroundColor)
-            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
-        )
-        .scaleEffect(isPressed ? 0.85 : 1.0)
+        .font(.system(size: icon == "xmark" ? 8 : 10, weight: .bold))
+        .foregroundColor(.black.opacity(isEnabled ? 0.9 : 0.4))
+        .frame(width: QuickAccessLayout.cornerButtonSize, height: QuickAccessLayout.cornerButtonSize)
+        .background(Circle().fill(buttonBackgroundColor))
+        .contentShape(Circle())
     }
     .buttonStyle(.plain)
     .onHover { hovering in
@@ -67,13 +64,13 @@ struct QuickAccessIconButton: View {
 
   private var buttonBackgroundColor: Color {
     if !isEnabled {
-      return Color.white.opacity(0.55)
+      return Color(white: 0.835).opacity(0.55)
     } else if isPressed {
-      return Color.white.opacity(0.7)
+      return Color(white: 0.72)
     } else if isHovering {
-      return Color.white
+      return Color(white: 0.93)
     } else {
-      return Color.white.opacity(0.88)
+      return Color(white: 0.835)
     }
   }
 }

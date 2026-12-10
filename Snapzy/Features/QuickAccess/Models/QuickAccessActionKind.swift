@@ -42,8 +42,10 @@ enum QuickAccessActionSlot: String, CaseIterable, Codable, Hashable, Identifiabl
   static let defaultAssignments: [QuickAccessActionSlot: QuickAccessActionKind] = [
     .centerTop: .copy,
     .centerBottom: .saveOrOpen,
-    .topTrailing: .dismiss,
-    .topLeading: .delete,
+    // Fork: CleanShot X's corners: close top left, pin top right, annotate bottom left,
+    // upload bottom right.
+    .topLeading: .dismiss,
+    .topTrailing: .pinToScreen,
     .bottomLeading: .edit,
     .bottomTrailing: .uploadToCloud,
   ]

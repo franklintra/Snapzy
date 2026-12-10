@@ -637,16 +637,17 @@ final class QuickAccessDragMonitorView: NSView, NSDraggingSource {
     onDragStarted()
 
     let dragItem = NSDraggingItem(pasteboardWriter: fileURL as NSURL)
-    let imageSize = NSSize(width: 120, height: 75)
-    let dragImage = NSImage(size: imageSize)
-    dragImage.lockFocus()
-    thumbnail.draw(
-      in: NSRect(origin: .zero, size: imageSize),
-      from: .zero,
-      operation: .sourceOver,
-      fraction: 0.8
-    )
-    dragImage.unlockFocus()
+    // Fork: like CleanShot X, the drag image is the capture itself at its own aspect ratio,
+    // fully opaque, about three quarters of the card's width (it used to be a 120 x 75
+    // stretch at 80 %).
+    let dragWidth = (bounds.width > 0 ? bounds.width : QuickAccessLayout.cardWidth)
+      * QuickAccessLayout.dragImageWidthRatio
+    let aspect = thumbnail.size.width > 0 ? thumbnail.size.height / thumbnail.size.width : 0.7
+    let imageSize = NSSize(width: dragWidth, height: max(1, (dragWidth * aspect).rounded()))
+    let dragImage = NSImage(size: imageSize, flipped: false) { rect in
+      self.thumbnail.draw(in: rect, from: .zero, operation: .copy, fraction: 1)
+      return true
+    }
 
     dragItem.setDraggingFrame(
       NSRect(
