@@ -2242,12 +2242,13 @@ struct AnnotateTopBarStyleControls: View {
   @ObservedObject var state: AnnotateState
   @State private var showsColor = false
   @State private var showsStyle = false
+  @State private var blurMenuAnchor = MenuAnchor()
 
   private static let strokeColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .white, .black]
 
-  static let width: CGFloat = 170
+  static let width: CGFloat = 122
   private static let pillWidth: CGFloat = 46
-  private static let intensitySliderWidth: CGFloat = 80
+  private static let intensitySliderWidth: CGFloat = 70
 
   private var showsBlurControls: Bool {
     state.showsQuickPropertiesBar && state.quickPropertiesTool == .blur && state.quickPropertiesSupportsBlurType
@@ -2269,40 +2270,16 @@ struct AnnotateTopBarStyleControls: View {
   private var blurControls: some View {
     let style = state.quickBlurTypeBinding.wrappedValue
     return HStack(spacing: 6) {
-      Menu {
-        ForEach(BlurType.cleanShotStyles) { type in
-          blurStyleButton(type, selected: style)
-        }
-        Divider()
-        Menu(L10n.AnnotateUI.blurStyleMore) {
-          ForEach(BlurType.extraStyles) { type in
-            blurStyleButton(type, selected: style)
-          }
-        }
-        Divider()
-        Button {
-          state.autoRedactSensitiveData()
-        } label: {
-          Label(L10n.AnnotateUI.autoRedactSensitiveData, systemImage: "shield.lefthalf.filled")
-        }
-        .disabled(!state.hasImage || state.isSensitiveRedactionScanning)
-        ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
-          Button {
-            state.autoRedactVisual(target)
-          } label: {
-            Label(L10n.AnnotateUI.autoRedact(target), systemImage: target.quickPropertiesIcon)
-          }
-          .disabled(!state.hasImage || state.isSensitiveRedactionScanning)
-        }
+      Button {
+        presentBlurStyleMenu(selected: style)
       } label: {
         pillLabel {
           Image(systemName: style.icon)
             .font(.system(size: 13, weight: .semibold))
         }
       }
-      .menuStyle(.borderlessButton)
-      .menuIndicator(.hidden)
-      .fixedSize()
+      .buttonStyle(.plain)
+      .background(MenuAnchorView(anchor: blurMenuAnchor))
       .help(style.displayName)
       .accessibilityLabel(L10n.AnnotateUI.blurType)
 
@@ -2319,16 +2296,49 @@ struct AnnotateTopBarStyleControls: View {
     }
   }
 
-  private func blurStyleButton(_ type: BlurType, selected: BlurType) -> some View {
-    Button {
-      state.quickBlurTypeBinding.wrappedValue = type
-    } label: {
-      if type == selected {
-        Label(type.displayName, systemImage: "checkmark")
-      } else {
-        Label(type.displayName, systemImage: type.icon)
+  /// CleanShot's styles first, Snapzy's others in a submenu, then auto-redaction.
+  private func presentBlurStyleMenu(selected: BlurType) {
+    guard let view = blurMenuAnchor.view else { return }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+
+    func styleItem(_ type: BlurType) -> NSMenuItem {
+      let item = ClosureMenuItem(title: type.displayName, keyEquivalent: "") { [weak state] in
+        state?.quickBlurTypeBinding.wrappedValue = type
       }
+      item.image = NSImage(systemSymbolName: type.icon, accessibilityDescription: nil)
+      item.state = type == selected ? .on : .off
+      return item
     }
+
+    BlurType.cleanShotStyles.forEach { menu.addItem(styleItem($0)) }
+    menu.addItem(.separator())
+    let more = NSMenuItem(title: L10n.AnnotateUI.blurStyleMore, action: nil, keyEquivalent: "")
+    let submenu = NSMenu()
+    submenu.autoenablesItems = false
+    BlurType.extraStyles.forEach { submenu.addItem(styleItem($0)) }
+    more.submenu = submenu
+    menu.addItem(more)
+
+    menu.addItem(.separator())
+    let canRedact = state.hasImage && !state.isSensitiveRedactionScanning
+    let sensitive = ClosureMenuItem(title: L10n.AnnotateUI.autoRedactSensitiveData, keyEquivalent: "") { [weak state] in
+      state?.autoRedactSensitiveData()
+    }
+    sensitive.image = NSImage(systemSymbolName: "shield.lefthalf.filled", accessibilityDescription: nil)
+    sensitive.isEnabled = canRedact
+    menu.addItem(sensitive)
+    for target in AnnotateVisualRedactionTarget.allCases {
+      let item = ClosureMenuItem(title: L10n.AnnotateUI.autoRedact(target), keyEquivalent: "") { [weak state] in
+        state?.autoRedactVisual(target)
+      }
+      item.image = NSImage(systemSymbolName: target.quickPropertiesIcon, accessibilityDescription: nil)
+      item.isEnabled = canRedact
+      menu.addItem(item)
+    }
+
+    let origin = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
+    menu.popUp(positioning: nil, at: origin, in: view)
   }
 
   // MARK: Other tools
