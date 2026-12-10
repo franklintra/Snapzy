@@ -543,7 +543,11 @@ final class AppStatusBarController: ObservableObject {
     for group in MenuBarItemGroup.allCases {
       let groupItems = menuBarCustomizationStore.orderedVisibleItems(for: group)
         .filter { $0 != .automations || !AutomationStore.shared.automations(for: .menuBar).isEmpty }
-        .map { makeMenuItem(for: $0, viewModel: viewModel, shortcutManager: shortcutManager) }
+        .flatMap { kind -> [NSMenuItem] in
+          let item = makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager)
+          // Fork: "Share Clipboard" sits under "Cloud Uploads".
+          return kind == .cloudUploads ? [item, makeShareClipboardItem()] : [item]
+        }
       guard !groupItems.isEmpty else { continue }
       groupItems.forEach { menu?.addItem($0) }
       menu?.addItem(NSMenuItem.separator())
@@ -1081,6 +1085,23 @@ final class AppStatusBarController: ObservableObject {
   @objc private func editVideoAction() {
     logMenuAction("editVideo")
     VideoEditorManager.shared.openEmptyEditor()
+  }
+
+  private func makeShareClipboardItem() -> NSMenuItem {
+    let item = NSMenuItem(
+      title: L10n.Immich.shareClipboard,
+      action: #selector(shareClipboardAction),
+      keyEquivalent: ""
+    )
+    item.target = self
+    item.image = MenuBarItemImage.symbol("doc.on.clipboard")
+    item.isEnabled = CloudManager.shared.isConfigured
+    return item
+  }
+
+  @objc private func shareClipboardAction() {
+    logMenuAction("shareClipboard")
+    ImmichShareCoordinator.shared.shareClipboard()
   }
 
   @objc private func openCloudUploadsAction() {

@@ -180,7 +180,7 @@ struct HistoryCardView: View, Equatable {
           HistoryCloudUploadOverlayView(state: uploadState)
         }
 
-        HistoryCardRemoveButton(record: record, size: 26)
+        HistoryCardCornerActions(record: record, size: 26)
           .padding(8)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       }
@@ -333,6 +333,49 @@ struct HistoryCardView: View, Equatable {
 
 /// Small liquid-glass trash button pinned to a history card's top-trailing corner.
 /// Removes the single capture (moves the file to Trash), matching the context-menu Delete.
+/// Share (Immich link copied) and delete, in the card's top-right corner.
+struct HistoryCardCornerActions: View {
+  let record: CaptureHistoryRecord
+  var size: CGFloat = 24
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if CloudManager.shared.isConfigured {
+        HistoryCardShareButton(record: record, size: size)
+      }
+      HistoryCardRemoveButton(record: record, size: size)
+    }
+  }
+}
+
+struct HistoryCardShareButton: View {
+  let record: CaptureHistoryRecord
+  var size: CGFloat = 24
+  @ObservedObject private var manager = HistoryFloatingManager.shared
+
+  var body: some View {
+    Button {
+      manager.uploadToCloud(record)
+    } label: {
+      Image(systemName: "link")
+        .font(.system(size: size * 0.42, weight: .semibold))
+        .foregroundColor(LiquidGlassTokens.inkOverlay)
+        .frame(width: size, height: size)
+        .liquidGlassControl(
+          isActive: false,
+          in: Circle(),
+          emphasis: .overlay,
+          showsRestingSurface: true
+        )
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .disabled(manager.cloudUploadState(for: record) != nil)
+    .help(L10n.Immich.share)
+    .accessibilityLabel(L10n.Immich.share)
+  }
+}
+
 struct HistoryCardRemoveButton: View {
   let record: CaptureHistoryRecord
   var size: CGFloat = 24

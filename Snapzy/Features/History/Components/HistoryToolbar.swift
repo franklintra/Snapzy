@@ -14,6 +14,8 @@ struct HistoryToolbar: View {
   let onSelectAll: () -> Void
   let onClearSelection: () -> Void
   let onDeleteSelection: () -> Void
+  /// Shares every selected capture and copies the links, one per line (⌘⇧C).
+  var onShareSelection: (() -> Void)? = nil
 
   @AppStorage(PreferencesKeys.historyBackgroundStyle) private var backgroundStyle: HistoryBackgroundStyle =
     .defaultStyle
@@ -83,6 +85,14 @@ struct HistoryToolbar: View {
         systemName: "xmark.circle",
         action: onClearSelection
       )
+
+      if let onShareSelection, CloudManager.shared.isConfigured {
+        selectionButton(
+          title: L10n.Immich.share,
+          systemName: "link",
+          action: onShareSelection
+        )
+      }
 
       selectionButton(
         title: L10n.Common.deleteAction,

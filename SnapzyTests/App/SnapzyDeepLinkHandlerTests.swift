@@ -10,6 +10,28 @@ import XCTest
 
 final class SnapzyDeepLinkHandlerTests: XCTestCase {
 
+  func testShareRouteTakesPercentEncodedAbsolutePaths() throws {
+    let url = try XCTUnwrap(URL(string: "snapzy://share?path=%2FUsers%2Fme%2FPictures%2FCaptures%20d%27%C3%A9cran%2Fa.png&path=file:///tmp/b.mov"))
+    XCTAssertEqual(
+      SnapzyDeepLinkAction(url: url),
+      .share([
+        URL(fileURLWithPath: "/Users/me/Pictures/Captures d'écran/a.png"),
+        URL(fileURLWithPath: "/tmp/b.mov"),
+      ])
+    )
+    XCTAssertNil(SnapzyDeepLinkAction(url: try XCTUnwrap(URL(string: "snapzy://share"))))
+    XCTAssertNil(SnapzyDeepLinkAction(url: try XCTUnwrap(URL(string: "snapzy://share?path=relative.png"))))
+  }
+
+  func testShareAcceptsOnlyMedia() {
+    XCTAssertTrue(ImmichShareCoordinator.isShareable(URL(fileURLWithPath: "/tmp/a.PNG")))
+    XCTAssertTrue(ImmichShareCoordinator.isShareable(URL(fileURLWithPath: "/tmp/a.gif")))
+    XCTAssertTrue(ImmichShareCoordinator.isShareable(URL(fileURLWithPath: "/tmp/a.mov")))
+    XCTAssertFalse(ImmichShareCoordinator.isShareable(URL(fileURLWithPath: "/Users/me/.ssh/id_ed25519")))
+    XCTAssertFalse(ImmichShareCoordinator.isShareable(URL(fileURLWithPath: "/tmp/a.pdf")))
+    XCTAssertFalse(ImmichShareCoordinator.isShareable(URL(string: "https://example.com/a.png")!))
+  }
+
   func testCanonicalRoutesParseExpectedActions() throws {
     let cases: [(String, SnapzyDeepLinkAction)] = [
       ("snapzy://capture/fullscreen", .captureFullscreen),

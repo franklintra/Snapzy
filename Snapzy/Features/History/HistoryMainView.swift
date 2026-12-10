@@ -34,7 +34,8 @@ struct HistoryMainView: View {
           canSelectAll: selectedRecords.count < filteredRecords.count,
           onSelectAll: selectAllFilteredRecords,
           onClearSelection: { selectedIds.removeAll() },
-          onDeleteSelection: deleteSelectedRecords
+          onDeleteSelection: deleteSelectedRecords,
+          onShareSelection: shareSelectedRecords
         )
 
         HistoryFilterBar(
@@ -62,6 +63,10 @@ struct HistoryMainView: View {
     .onReceive(NotificationCenter.default.publisher(for: .historyCopySelection)) { notification in
       guard notification.object is HistoryWindow else { return }
       copySelectedRecords()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .historyShareSelection)) { notification in
+      guard notification.object is HistoryWindow else { return }
+      shareSelectedRecords()
     }
     .onReceive(NotificationCenter.default.publisher(for: .historyDeleteSelection)) { notification in
       guard notification.object is HistoryWindow else { return }
@@ -91,6 +96,12 @@ struct HistoryMainView: View {
 
   private func copySelectedRecords() {
     HistoryWindowController.shared.copyToClipboard(selectedRecords)
+  }
+
+  private func shareSelectedRecords() {
+    let files = selectedRecords.map(\.fileURL)
+    guard !files.isEmpty else { return }
+    Task { await ImmichShareCoordinator.shared.share(fileURLs: files, addToHistory: false) }
   }
 
   private func selectAllFilteredRecords() {

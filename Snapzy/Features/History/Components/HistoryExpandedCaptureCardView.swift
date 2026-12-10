@@ -173,7 +173,7 @@ struct HistoryExpandedCaptureCardView: View, Equatable {
           HistoryCloudUploadOverlayView(state: uploadState)
         }
 
-        HistoryCardRemoveButton(record: record, size: 24)
+        HistoryCardCornerActions(record: record, size: 24)
           .padding(7)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       }

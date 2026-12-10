@@ -383,9 +383,11 @@ final class HistoryFloatingManager: ObservableObject {
       } catch {
         self.cloudUploadTasks[recordId] = nil
         self.cloudUploadStates[recordId] = nil
+        let isQueued: Bool
+        if case CloudError.queuedOffline = error { isQueued = true } else { isQueued = false }
         AppToastManager.shared.show(
           message: error.localizedDescription,
-          style: .error,
+          style: isQueued ? .warning : .error,
           duration: 2.5,
           variant: .compact
         )
