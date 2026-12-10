@@ -48,7 +48,10 @@ final class SystemScreenshotShortcutManager {
           modifiers: UInt32(cmdKey | shiftKey | controlKey)
         )
       case .screenshotOptions:
-        return .defaultRecording
+        return ShortcutConfig(
+          keyCode: UInt32(kVK_ANSI_5),
+          modifiers: UInt32(cmdKey | shiftKey)
+        )
       }
     }
 

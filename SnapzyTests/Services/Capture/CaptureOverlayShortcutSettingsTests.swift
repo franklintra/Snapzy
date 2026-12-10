@@ -27,10 +27,10 @@ final class CaptureOverlayShortcutSettingsTests: XCTestCase {
 
   // MARK: - Default Values
 
-  func testDefaultApplicationCaptureShortcut_isKeyA() {
+  func testDefaultApplicationCaptureShortcut_isShiftCommand5() {
     let shortcut = CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut
-    XCTAssertEqual(shortcut.keyCode, UInt32(kVK_ANSI_A))
-    XCTAssertEqual(shortcut.modifiers, 0)
+    XCTAssertEqual(shortcut.keyCode, UInt32(kVK_ANSI_5))
+    XCTAssertEqual(shortcut.modifiers, UInt32(cmdKey | shiftKey))
   }
 
   func testDefaultRecordingApplicationCaptureShortcut_isKeyA() {
@@ -155,8 +155,7 @@ final class CaptureOverlayShortcutSettingsTests: XCTestCase {
 
     // Should be back to default
     let loaded = try XCTUnwrap(CaptureOverlayShortcutSettings.applicationCaptureShortcut)
-    XCTAssertEqual(loaded.keyCode, UInt32(kVK_ANSI_A))
-    XCTAssertEqual(loaded.modifiers, 0)
+    XCTAssertEqual(loaded, CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut)
   }
 
   func testResetRecordingApplicationCaptureShortcut_fallsBackToDefault() throws {
@@ -205,15 +204,14 @@ final class CaptureOverlayShortcutSettingsTests: XCTestCase {
     defaults.set("123", forKey: PreferencesKeys.areaApplicationCaptureShortcut)
 
     let shortcut = try XCTUnwrap(CaptureOverlayShortcutSettings.applicationCaptureShortcut)
-    XCTAssertEqual(shortcut.keyCode, UInt32(kVK_ANSI_A)) // default
-    XCTAssertEqual(shortcut.modifiers, 0)
+    XCTAssertEqual(shortcut, CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut)
   }
 
   func testLegacyStringMigration_whitespace_returnsDefault() throws {
     defaults.set("  ", forKey: PreferencesKeys.areaApplicationCaptureShortcut)
 
     let shortcut = try XCTUnwrap(CaptureOverlayShortcutSettings.applicationCaptureShortcut)
-    XCTAssertEqual(shortcut.keyCode, UInt32(kVK_ANSI_A))
+    XCTAssertEqual(shortcut, CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut)
   }
 
   // MARK: - CaptureOverlayShortcut Codable

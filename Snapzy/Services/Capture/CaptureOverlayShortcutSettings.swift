@@ -107,9 +107,11 @@ enum CaptureOverlayShortcutSettings {
   static var defaults: UserDefaults = .standard
   private static let explicitEmptyShortcutData = Data("null".utf8)
 
+  /// Fork: Cmd + Shift + 5 starts window capture from anywhere (CleanShot X "Capture Window")
+  /// and also toggles window mode inside the area overlay.
   static let defaultApplicationCaptureShortcut = CaptureOverlayShortcut(
-    keyCode: UInt32(kVK_ANSI_A),
-    modifiers: 0
+    keyCode: UInt32(kVK_ANSI_5),
+    modifiers: UInt32(cmdKey | shiftKey)
   )
   static let defaultRecordingApplicationCaptureShortcut = CaptureOverlayShortcut(
     keyCode: UInt32(kVK_ANSI_A),

@@ -48,9 +48,9 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
-  /// Cmd + Shift + 5
+  /// Cmd + Shift + 6 (fork: CleanShot X layout, where Cmd + Shift + 5 captures a window)
   static let defaultRecording = ShortcutConfig(
-    keyCode: UInt32(kVK_ANSI_5),
+    keyCode: UInt32(kVK_ANSI_6),
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
@@ -60,9 +60,9 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
-  /// Cmd + Shift + 6
+  /// Cmd + Shift + 1 (fork: CleanShot X layout)
   static let defaultScrollingCapture = ShortcutConfig(
-    keyCode: UInt32(kVK_ANSI_6),
+    keyCode: UInt32(kVK_ANSI_1),
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
@@ -91,9 +91,9 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(optionKey | shiftKey)
   )
 
-  /// Cmd + Shift + 1
+  /// Cmd + Shift + 8 (fork: Cmd + Shift + 1 is scrolling capture, as in CleanShot X)
   static let defaultObjectCutout = ShortcutConfig(
-    keyCode: UInt32(kVK_ANSI_1),
+    keyCode: UInt32(kVK_ANSI_8),
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
