@@ -175,7 +175,8 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
     case .edit:
       return "pencil"
     case .uploadToCloud:
-      return "icloud.and.arrow.up"
+      // Fork: CleanShot X's upload glyph, a filled cloud with the arrow cut out.
+      return "icloud.and.arrow.up.fill"
     case .pinToScreen:
       return "pin"
     case .optimize:

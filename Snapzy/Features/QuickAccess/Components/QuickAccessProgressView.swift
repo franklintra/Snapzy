@@ -214,3 +214,24 @@ private struct AnimatedCheckmarkView: View {
       }
   }
 }
+
+// MARK: - Link Copied
+
+/// Fork: CleanShot X confirms an upload on the card: a tick and "Link copied"
+/// over the dimmed image, which fade out after a moment.
+struct QuickAccessLinkCopiedView: View {
+  var body: some View {
+    ZStack {
+      Color.black.opacity(0.5)
+      VStack(spacing: 6) {
+        Image(systemName: "checkmark")
+          .font(.system(size: 15, weight: .bold))
+        Text(L10n.Immich.linkCopied)
+          .font(.system(size: 12, weight: .semibold))
+      }
+      .foregroundColor(.white)
+    }
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+}

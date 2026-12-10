@@ -31,6 +31,9 @@ struct QuickAccessCardView: View {
   @State private var swipeOffset: CGFloat = 0
   @State private var isCloudUploading = false
   @State private var cloudUploadProgress: Double = 0
+  /// Shows "Link copied" over the card for a moment after an upload or a re-copy.
+  @State private var showsLinkCopied = false
+  @State private var linkCopiedToken = 0
   @State private var cardAnchor = QuickAccessCardAnchor()
   @State private var optimizeButtonAnchor = QuickAccessCardAnchor()
   @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -71,6 +74,11 @@ struct QuickAccessCardView: View {
       // Cloud upload progress overlay
       if isCloudUploading {
         QuickAccessProgressView(state: .processing(progress: cloudUploadProgress))
+          .transition(.opacity)
+      }
+
+      if showsLinkCopied && !isCloudUploading {
+        QuickAccessLinkCopiedView()
           .transition(.opacity)
       }
 
@@ -209,13 +217,14 @@ struct QuickAccessCardView: View {
 
   private var cloudActionTitle: String {
     if alreadyUploadedToCloud {
-      return L10n.AnnotateUI.uploadedToCloud
+      return L10n.PreferencesCloudHistory.copyLink
     }
     return item.isCloudStale ? L10n.AnnotateUI.reuploadToCloud : L10n.AnnotateUI.uploadToCloud
   }
 
   private var cloudActionIcon: String {
-    alreadyUploadedToCloud ? "checkmark.icloud" : "icloud.and.arrow.up"
+    // Once uploaded, the button copies the link again instead of going grey.
+    alreadyUploadedToCloud ? "link" : QuickAccessActionKind.uploadToCloud.systemImage
   }
 
   private var canPerformCardActions: Bool {
@@ -453,7 +462,7 @@ struct QuickAccessCardView: View {
     case .pinToScreen:
       return !item.isVideo
     case .uploadToCloud:
-      return shouldShowCloudButton && !alreadyUploadedToCloud && !isCloudUploading
+      return shouldShowCloudButton && !isCloudUploading
     case .optimize:
       // An open editor would write its own pixels back over the optimized file.
       let isEditorOpen = item.isWindowOpen && !item.isPinned
@@ -820,6 +829,12 @@ struct QuickAccessCardView: View {
 
   /// Upload the current item to cloud storage
   private func uploadToCloud() {
+    if !isCloudUploading, alreadyUploadedToCloud, let url = item.cloudURL {
+      _ = ClipboardHelper.copyText(url.absoluteString)
+      QuickAccessSound.copy.play(reduceMotion: reduceMotion)
+      flashLinkCopied()
+      return
+    }
     guard !isCloudUploading, !alreadyUploadedToCloud else {
       DiagnosticLogger.shared.log(
         .debug,
@@ -876,8 +891,11 @@ struct QuickAccessCardView: View {
           try? await Task.sleep(nanoseconds: UInt64(remainingDelay * 1_000_000_000))
         }
 
-        isCloudUploading = false
+        withAnimation(QuickAccessAnimations.hoverOverlay) {
+          isCloudUploading = false
+        }
         QuickAccessSound.copy.play(reduceMotion: reduceMotion)
+        flashLinkCopied()
         DiagnosticLogger.shared.log(
           .info,
           .cloud,
@@ -887,6 +905,11 @@ struct QuickAccessCardView: View {
       } catch {
         isCloudUploading = false
         cloudUploadProgress = 0
+        if case CloudError.queuedOffline = error {
+          AppToastManager.shared.show(message: L10n.Immich.queuedOffline, style: .warning, duration: 4)
+        } else {
+          AppToastManager.shared.show(message: error.localizedDescription, style: .error, duration: 4)
+        }
         DiagnosticLogger.shared.logError(
           .cloud,
           error,
@@ -894,6 +917,18 @@ struct QuickAccessCardView: View {
           context: ["fileName": item.url.lastPathComponent]
         )
       }
+    }
+  }
+
+  /// Fork: CleanShot X confirms the copied link on the card itself.
+  private func flashLinkCopied() {
+    linkCopiedToken &+= 1
+    let token = linkCopiedToken
+    withAnimation(QuickAccessAnimations.hoverOverlay) { showsLinkCopied = true }
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 1_400_000_000)
+      guard token == linkCopiedToken else { return }
+      withAnimation(.easeOut(duration: 0.25)) { showsLinkCopied = false }
     }
   }
 }
@@ -1173,4 +1208,5 @@ extension View {
       self
     }
   }
+
 }

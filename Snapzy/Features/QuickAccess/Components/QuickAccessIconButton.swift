@@ -35,7 +35,7 @@ struct QuickAccessIconButton: View {
       // Fork: CleanShot X's corner button, a flat 22 pt light grey circle with a small
       // black glyph.
       Image(systemName: icon)
-        .font(.system(size: icon == "xmark" ? 8 : 10, weight: .bold))
+        .font(.system(size: glyphSize, weight: .bold))
         .foregroundColor(.black.opacity(isEnabled ? 0.9 : 0.4))
         .frame(width: QuickAccessLayout.cornerButtonSize, height: QuickAccessLayout.cornerButtonSize)
         .background(Circle().fill(buttonBackgroundColor))
@@ -60,6 +60,13 @@ struct QuickAccessIconButton: View {
     .if(helpText != nil) { view in
       view.help(helpText!)
     }
+  }
+
+  /// CleanShot X's glyphs: the close cross is 8 pt and the cloud about 12 x 8 pt.
+  private var glyphSize: CGFloat {
+    if icon == "xmark" { return 8 }
+    if icon.hasPrefix("icloud") { return 9 }
+    return 10
   }
 
   private var buttonBackgroundColor: Color {
