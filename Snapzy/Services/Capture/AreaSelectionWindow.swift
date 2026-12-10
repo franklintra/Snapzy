@@ -4130,7 +4130,7 @@ final class AreaSelectionOverlayView: NSView {
 
   private func updateSizeIndicator(for rect: CGRect, measuredSize: CGSize? = nil) {
     let displayedSize = measuredSize ?? rect.size
-    let sizeText = "\(Int(displayedSize.width)) × \(Int(displayedSize.height))"
+    let sizeText = "\(Int(displayedSize.width))\n\(Int(displayedSize.height))"
     let attributes = coordinateTextAttributes
     let textSize: CGSize
     // Assigning `CATextLayer.string` re-rasterizes the text even when unchanged, and
@@ -4188,7 +4188,7 @@ final class AreaSelectionOverlayView: NSView {
 
     let localX = Int(point.x)
     let localY = Int(bounds.height - point.y)
-    let text = "\(localX), \(localY)"
+    let text = "\(localX)\n\(localY)"
 
     let attributes = coordinateTextAttributes
     let textSize: CGSize

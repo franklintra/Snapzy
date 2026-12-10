@@ -203,7 +203,8 @@ final class AreaSelectionMagnifier {
       width: magnifierSize + outerBorderWidth * 2, height: magnifierSize + outerBorderWidth * 2
     )
     imageOuterBorder.backgroundColor = NSColor.black.withAlphaComponent(0.55).cgColor
-    imageOuterBorder.cornerRadius = 12 + outerBorderWidth
+    // Fork: CleanShot X's loupe is a rounded square with a plain dark ring.
+    imageOuterBorder.cornerRadius = 10 + outerBorderWidth
     imageOuterBorder.actions = disabledActions
     container.addSublayer(imageOuterBorder)
     self.imageOuterBorderLayer = imageOuterBorder
@@ -211,16 +212,15 @@ final class AreaSelectionMagnifier {
     // Image layer: displays nearest-neighbor pixelated zoom, occupies the top square
     let imgLayer = CALayer()
     imgLayer.frame = CGRect(x: 0, y: imageOriginY, width: magnifierSize, height: magnifierSize)
-    imgLayer.cornerRadius = 12
+    imgLayer.cornerRadius = 10
     imgLayer.masksToBounds = true
     imgLayer.magnificationFilter = .nearest
     imgLayer.contentsGravity = .resize
-    imgLayer.borderColor = NSColor.white.withAlphaComponent(0.4).cgColor
-    imgLayer.borderWidth = 1.5
+    imgLayer.borderWidth = 0
     imgLayer.shadowColor = NSColor.black.cgColor
-    imgLayer.shadowOffset = CGSize(width: 0, height: -4)
-    imgLayer.shadowRadius = 8
-    imgLayer.shadowOpacity = 0.4
+    imgLayer.shadowOffset = CGSize(width: 0, height: -2)
+    imgLayer.shadowRadius = 4
+    imgLayer.shadowOpacity = 0.25
     imgLayer.actions = disabledActions
     container.addSublayer(imgLayer)
     self.imageLayer = imgLayer
@@ -237,12 +237,13 @@ final class AreaSelectionMagnifier {
 
     // Crosshair: guide lines spanning the preview, gapped around the target pixel
     let crosshair = CAShapeLayer()
-    crosshair.strokeColor = NSColor.white.withAlphaComponent(0.85).cgColor
+    // Fork: CleanShot X draws the loupe's crosshair as dark translucent bands.
+    crosshair.strokeColor = NSColor.black.withAlphaComponent(0.45).cgColor
     crosshair.fillColor = nil
     crosshair.lineWidth = 1.0
     crosshair.shadowColor = NSColor.black.cgColor
-    crosshair.shadowOpacity = 0.5
-    crosshair.shadowRadius = 1.0
+    crosshair.shadowOpacity = 0
+    crosshair.shadowRadius = 0
     crosshair.shadowOffset = .zero
     crosshair.actions = disabledActions
     imgLayer.addSublayer(crosshair)
