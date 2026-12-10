@@ -77,7 +77,7 @@ struct AppLaunchPolicy {
 class AppDelegate: NSObject, NSApplicationDelegate {
   private let launchPolicyProvider: () -> AppLaunchPolicy
   private var coordinator: AppCoordinator?
-  private var pendingDeepLinkURLs: [URL] = []
+  private var pendingDeepLinkURLs: [(url: URL, sender: DeepLinkSender)] = []
   private var pendingOpenFileURLs: [URL] = []
   private var didFinishLaunching = false
 
@@ -400,12 +400,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       return
     }
 
+    // Checked now: the sender's audit token belongs to this event only.
+    let sender = DeepLinkSender.from(appleEvent: event)
+    DiagnosticLogger.shared.log(
+      .info,
+      .action,
+      "URL event sender",
+      context: [
+        "signingID": DeepLinkSender.signingIdentifier(appleEvent: event) ?? "unknown",
+        "trusted": sender == .openYoink ? "true" : "false",
+      ]
+    )
+
     guard let coordinator else {
-      pendingDeepLinkURLs.append(url)
+      pendingDeepLinkURLs.append((url, sender))
       return
     }
 
-    coordinator.handleDeepLink(url)
+    coordinator.handleDeepLink(url, sender: sender)
   }
 
   private func flushPendingDeepLinks() {
@@ -413,7 +425,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     let urls = pendingDeepLinkURLs
     pendingDeepLinkURLs.removeAll()
-    urls.forEach { coordinator.handleDeepLink($0) }
+    urls.forEach { coordinator.handleDeepLink($0.url, sender: $0.sender) }
   }
 
   // MARK: - Open With (Finder right-click → Open With → Snapzy)

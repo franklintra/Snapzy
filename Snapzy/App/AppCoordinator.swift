@@ -140,9 +140,9 @@ final class AppCoordinator {
     observers.removeAll()
   }
 
-  func handleDeepLink(_ url: URL) {
+  func handleDeepLink(_ url: URL, sender: DeepLinkSender) {
     SnapzyDeepLinkHandler(screenCaptureViewModel: environment.screenCaptureViewModel)
-      .handle(url)
+      .handle(url, sender: sender)
   }
 
   private func observeNotifications() {

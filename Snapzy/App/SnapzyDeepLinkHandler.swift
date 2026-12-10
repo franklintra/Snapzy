@@ -16,7 +16,9 @@ struct SnapzyDeepLinkHandler {
     self.screenCaptureViewModel = screenCaptureViewModel
   }
 
-  func handle(_ url: URL) {
+  /// `sender` comes from the URL event's code signature (`DeepLinkSender.from`).
+  /// Anything else that calls this is treated as an unknown sender.
+  func handle(_ url: URL, sender: DeepLinkSender = .other(appName: nil)) {
     guard UserDefaults.standard.object(forKey: PreferencesKeys.urlSchemeEnabled) as? Bool ?? true else {
       DiagnosticLogger.shared.log(
         .info,
@@ -120,6 +122,14 @@ struct SnapzyDeepLinkHandler {
     case .runAutomation(let ref):
       runAutomation(ref, url: url)
     case .share(let files):
+      // Any page or app can send this link, and Snapzy can read the whole home
+      // folder: only OpenYoink shares without asking (audit finding).
+      if DeepLinkConsent.needsConfirmation(action, from: sender) {
+        guard Self.confirmShare(files, sender: sender) else {
+          DiagnosticLogger.shared.log(.info, .action, "Share deeplink declined by the user", context: ["count": "\(files.count)"])
+          return
+        }
+      }
       // OpenYoink waits for this to know Snapzy took the request (an older Snapzy
       // never posts it). No payload: other apps can observe it.
       Self.postShareReceived()
@@ -130,6 +140,31 @@ struct SnapzyDeepLinkHandler {
       AutomationImportCoordinator.shared.open(remoteURL: remote)
       NSApp.activate(ignoringOtherApps: true)
     }
+  }
+
+  /// Asks before a share link from anyone but OpenYoink uploads files.
+  /// Lists the files that would go out; nothing is uploaded unless confirmed.
+  private static func confirmShare(_ files: [URL], sender: DeepLinkSender) -> Bool {
+    let shareable = files.filter(ImmichShareCoordinator.isShareable)
+    // Nothing would upload: let the share path report it without a prompt.
+    guard !shareable.isEmpty else { return true }
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = L10n.Immich.shareConfirmTitle
+    let intro: String
+    if case .other(let appName?) = sender {
+      intro = L10n.Immich.shareConfirmApp(appName)
+    } else {
+      intro = L10n.Immich.shareConfirmUnknown
+    }
+    alert.informativeText = intro + "\n\n" + DeepLinkConsent.fileList(shareable)
+    alert.addButton(withTitle: L10n.Immich.shareConfirmButton)
+    alert.addButton(withTitle: L10n.Common.cancel)
+    // Cancel is the default: Return must not publish anything.
+    alert.buttons[0].keyEquivalent = ""
+    alert.buttons[1].keyEquivalent = "\r"
+    NSApp.activate(ignoringOtherApps: true)
+    return alert.runModal() == .alertFirstButtonReturn
   }
 
   static let shareReceivedNotification = Notification.Name("com.franklintra.snapzy.share.received")

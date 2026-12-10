@@ -95,6 +95,37 @@ extension L10n {
       defaultValue: "Links stop working after the selected period. Permanent links work until you delete them.",
       comment: "Note about Immich link expiry"
     )
+    static let shareConfirmTitle = string(
+      "cloud.immich.share-confirm-title",
+      defaultValue: "Share these files?",
+      comment: "Title of the confirmation before a share link from another app uploads files"
+    )
+    static func shareConfirmApp(_ appName: String) -> String {
+      format(
+        "cloud.immich.share-confirm-app",
+        defaultValue: "%@ asks Snapzy to upload these files and copy a public link:",
+        comment: "Confirmation body; %@ is the app that sent the link",
+        appName
+      )
+    }
+    static let shareConfirmUnknown = string(
+      "cloud.immich.share-confirm-unknown",
+      defaultValue: "Another app or a web page asks Snapzy to upload these files and copy a public link:",
+      comment: "Confirmation body when the sender is unknown"
+    )
+    static let shareConfirmButton = string(
+      "cloud.immich.share-confirm-button",
+      defaultValue: "Share",
+      comment: "Confirm button of the share confirmation"
+    )
+    static func shareConfirmMore(_ count: Int) -> String {
+      format(
+        "cloud.immich.share-confirm-more",
+        defaultValue: "and %d more",
+        comment: "Last line of the file list; %d is the number of files not listed",
+        count
+      )
+    }
     static func queueTitle(_ count: Int) -> String {
       format(
         "cloud.immich.queue-title",

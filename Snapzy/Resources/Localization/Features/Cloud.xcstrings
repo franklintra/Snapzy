@@ -21028,6 +21028,96 @@
           }
         }
       }
+    },
+    "cloud.immich.share-confirm-title": {
+      "comment": "Title of the confirmation before a share link from another app uploads files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share these files?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager ces fichiers ?"
+          }
+        }
+      }
+    },
+    "cloud.immich.share-confirm-app": {
+      "comment": "Confirmation body; %@ is the app that sent the link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ asks Snapzy to upload these files and copy a public link:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ demande à Snapzy d’envoyer ces fichiers et de copier un lien public :"
+          }
+        }
+      }
+    },
+    "cloud.immich.share-confirm-unknown": {
+      "comment": "Confirmation body when the sender is unknown",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app or a web page asks Snapzy to upload these files and copy a public link:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre app ou une page web demande à Snapzy d’envoyer ces fichiers et de copier un lien public :"
+          }
+        }
+      }
+    },
+    "cloud.immich.share-confirm-button": {
+      "comment": "Confirm button of the share confirmation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager"
+          }
+        }
+      }
+    },
+    "cloud.immich.share-confirm-more": {
+      "comment": "Last line of the file list; %d is the number of files not listed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and %d more"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "et %d de plus"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
