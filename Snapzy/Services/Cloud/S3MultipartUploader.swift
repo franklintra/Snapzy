@@ -69,7 +69,7 @@ final class S3MultipartUploader {
 
     // Track part progress to report accurate overall progress
     let totalParts = Int(ceil(Double(fileSize) / Double(self.partSize)))
-    let partProgresses = ThreadSafeDictionary<Int, Double>()
+    let partProgresses = ThreadSafeDictionary()
     for i in 1...totalParts {
       partProgresses[i] = 0.0
     }
@@ -314,7 +314,12 @@ final class S3MultipartUploader {
 
 // MARK: - Thread Safe Dictionary Helper
 
-private final class ThreadSafeDictionary<Key: Hashable, Value>: @unchecked Sendable {
+/// Part number to upload progress. Concrete rather than generic: Swift 6.3.3's -O inliner
+/// crashes on the deinit of a generic class with a Hashable constraint.
+private final class ThreadSafeDictionary: @unchecked Sendable {
+  typealias Key = Int
+  typealias Value = Double
+
   private var dictionary: [Key: Value] = [:]
   private let queue = DispatchQueue(label: "com.snapzy.multipart.dictionary", attributes: .concurrent)
 
