@@ -21,15 +21,21 @@ struct QuickAccessPinWindowView: View {
   @State private var isDragHovering = false
   @State private var isDragActive = false
 
-  // Fork: CleanShot X pins keep the screenshot nearly square-cornered.
-  private let cornerRadius: CGFloat = 8
-  private let dragHandleCornerRadius: CGFloat = 8
-  private let controlInset: CGFloat = 12
-
-  /// Hidden chrome shrinks a little instead of only losing its surface, so it settles into place
-  /// rather than blinking in. A transform keeps the glass backdrop attached (Rule 2), opacity
-  /// would not.
-  private static let hiddenChromeScale: CGFloat = 0.86
+  // Fork: CleanShot X's pin chrome, measured from its pin window (5.0.1): 12 pt continuous
+  // corners with a hairline edge; a 19 pt light close / lock circle in a 24 pt hit area 9 pt
+  // from the corners; a dark 17 pt zoom capsule centred on the buttons; a light 52 × 23 drag
+  // handle 10 pt above the bottom. Everything fades in and out, with no scale.
+  private let cornerRadius: CGFloat = 12
+  private let dragHandleCornerRadius: CGFloat = 6
+  private let controlInset: CGFloat = 9
+  private static let buttonHitSize: CGFloat = 24
+  private static let buttonCircleSize: CGFloat = 19
+  private static let zoomCapsuleHeight: CGFloat = 17
+  private static let zoomTopInset: CGFloat = 13
+  private static let dragHandleSize = CGSize(width: 52, height: 23)
+  private static let dragHandleBottomInset: CGFloat = 10
+  private static let lightControlFill = Color(white: 0.92).opacity(0.86)
+  private static let controlGlyph = Color.black.opacity(0.5)
 
   var body: some View {
     ZStack {
@@ -40,7 +46,7 @@ struct QuickAccessPinWindowView: View {
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .stroke(Color.white.opacity(0.22), lineWidth: 1)
+        .strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5)
     )
     .background(Color.clear)
   }
@@ -87,7 +93,7 @@ struct QuickAccessPinWindowView: View {
   }
 
   private var chromeMotion: Animation? {
-    reduceMotion ? nil : LiquidGlassTokens.hoverSpring
+    reduceMotion ? nil : .easeOut(duration: 0.15)
   }
 
   private var unlockedControls: some View {
@@ -109,14 +115,14 @@ struct QuickAccessPinWindowView: View {
         isExcluded: unlockedChromeIsRevealed
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .padding(.top, controlInset)
+      .padding(.top, Self.zoomTopInset)
 
       interactiveRegion(
         dragHandle(isRevealed: unlockedChromeIsRevealed),
         isExcluded: unlockedChromeIsRevealed
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-      .padding(.bottom, controlInset)
+      .padding(.bottom, Self.dragHandleBottomInset)
     }
   }
 
@@ -147,22 +153,19 @@ struct QuickAccessPinWindowView: View {
       isZoomPickerPresented.toggle()
     } label: {
       Text("\(state.zoomPercent)%")
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: 11, weight: .semibold))
         .monospacedDigit()
-        .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .liquidGlassChrome(
-          shape: Capsule(style: .continuous),
-          isVisible: isRevealed,
-          isActive: isZoomHovering || isZoomPickerPresented,
-          emphasis: .overlay
+        .foregroundStyle(Color.white.opacity(isZoomHovering || isZoomPickerPresented ? 0.9 : 0.6))
+        .padding(.horizontal, 7)
+        .frame(height: Self.zoomCapsuleHeight)
+        .background(
+          Capsule(style: .continuous)
+            .fill(Color.black.opacity(isZoomHovering || isZoomPickerPresented ? 0.6 : 0.45))
         )
-        .shadow(color: Color.black.opacity(isRevealed ? 0.2 : 0), radius: 5, x: 0, y: 2)
+        .opacity(isRevealed ? 1 : 0)
     }
     .buttonStyle(.plain)
     .fixedSize(horizontal: true, vertical: false)
-    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
     .onHover { hovering in
       withAnimation(chromeMotion) {
         isZoomHovering = hovering
@@ -224,35 +227,25 @@ struct QuickAccessPinWindowView: View {
       thumbnail: state.thumbnail,
       onDragStateChanged: { isDragActive = $0 }
     )
-    .frame(width: 72, height: 32)
+    .frame(width: Self.dragHandleSize.width, height: Self.dragHandleSize.height)
     .overlay(
-      HStack(spacing: 8) {
+      HStack(spacing: 7) {
         dragGrip(isRevealed: isRevealed)
 
         Image(systemName: "doc.fill")
-          .font(.system(size: 15, weight: .semibold))
-          .frame(width: 14)
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(Color.black.opacity(isDragHovering || isDragActive ? 0.85 : 0.72))
+          .frame(width: 10)
 
         dragGrip(isRevealed: isRevealed)
       }
-      .foregroundStyle(dragForegroundColor(isRevealed: isRevealed))
       .allowsHitTesting(false)
     )
-    .liquidGlassChrome(
-      shape: RoundedRectangle(cornerRadius: dragHandleCornerRadius, style: .continuous),
-      isVisible: isRevealed,
-      isActive: isDragHovering || isDragActive,
-      emphasis: .overlay
+    .background(
+      RoundedRectangle(cornerRadius: dragHandleCornerRadius, style: .continuous)
+        .fill(Color(white: isDragHovering || isDragActive ? 0.88 : 0.93))
     )
-    // Rule 2: scale, not opacity — a transform never detaches the glass backdrop.
-    .scaleEffect(isDragHovering || isDragActive ? 1.015 : 1)
-    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
-    .shadow(
-      color: Color.black.opacity(isRevealed ? (isDragHovering || isDragActive ? 0.18 : 0.12) : 0),
-      radius: 7,
-      x: 0,
-      y: 2
-    )
+    .opacity(isRevealed ? 1 : 0)
     .onHover { isDragHovering = $0 }
     .animation(chromeMotion, value: isRevealed)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isDragHovering)
@@ -264,8 +257,8 @@ struct QuickAccessPinWindowView: View {
     VStack(spacing: 3) {
       ForEach(0..<3, id: \.self) { _ in
         Capsule(style: .continuous)
-          .fill(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 0.34 : 0))
-          .frame(width: 7, height: 1.3)
+          .fill(Color.black.opacity(0.32))
+          .frame(width: 6, height: 1)
       }
     }
     .frame(width: 10)
@@ -279,31 +272,17 @@ struct QuickAccessPinWindowView: View {
   ) -> some View {
     Button(action: action) {
       Image(systemName: systemName)
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
-        .frame(width: 28, height: 28)
-        // This button floats over the capture with nothing else to mark it as clickable, so while
-        // it is shown its surface stays lit and only brightens under the pointer. Hidden chrome
-        // gives up the resting surface instead of being wrapped in `.opacity()`, which would
-        // detach the glass backdrop (Rule 2).
-        .liquidGlassControl(
-          isActive: false,
-          in: Circle(),
-          emphasis: .overlay,
-          showsRestingSurface: isRevealed
-        )
-        .shadow(color: Color.black.opacity(isRevealed ? 0.12 : 0), radius: 6, x: 0, y: 2)
+        .font(.system(size: systemName == "xmark" ? 8 : 10, weight: .bold))
+        .foregroundStyle(Self.controlGlyph)
+        .frame(width: Self.buttonCircleSize, height: Self.buttonCircleSize)
+        .background(Circle().fill(Self.lightControlFill))
+        .frame(width: Self.buttonHitSize, height: Self.buttonHitSize)
+        .contentShape(Circle())
+        .opacity(isRevealed ? 1 : 0)
     }
-    .buttonStyle(.plain)
-    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
+    .buttonStyle(QuickAccessPressStyle())
     .animation(chromeMotion, value: isRevealed)
     .help(help)
-  }
-
-  private func dragForegroundColor(isRevealed: Bool) -> Color {
-    let ink = LiquidGlassTokens.inkOverlay
-    guard isRevealed else { return ink.opacity(0) }
-    return isDragHovering || isDragActive ? ink : ink.opacity(0.62)
   }
 }
 
