@@ -2229,3 +2229,85 @@ private struct QuickPropertiesDivider: View {
       .frame(width: 1, height: 24)
   }
 }
+
+// MARK: - Top bar style pills (fork)
+
+/// Fork: CleanShot X keeps the active tool's style in the top bar as two pills: a colour
+/// swatch and a stroke button. The colour pill opens the palette; the stroke pill opens every
+/// other property of the tool (size, corners, line style, text, ...) in a popover.
+struct AnnotateTopBarStyleControls: View {
+  @ObservedObject var state: AnnotateState
+  @State private var showsColor = false
+  @State private var showsStyle = false
+
+  private static let strokeColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .white, .black]
+
+  static let width: CGFloat = 2 * pillWidth + 6
+  private static let pillWidth: CGFloat = 46
+
+  var body: some View {
+    let hasColor = state.showsQuickPropertiesBar && state.quickPropertiesSupportsStrokeColor
+    let hasStyle = state.showsQuickPropertiesBar
+    HStack(spacing: 6) {
+      Button {
+        showsColor.toggle()
+      } label: {
+        pillLabel {
+          QuickPropertiesColorSwatch(
+            color: hasColor ? state.quickStrokeColorBinding.wrappedValue : Color.secondary.opacity(0.4),
+            isSelected: false,
+            size: 16
+          )
+        }
+      }
+      .buttonStyle(.plain)
+      .disabled(!hasColor)
+      .help(state.quickPropertiesTool == .text ? L10n.Common.text : L10n.Common.color)
+      .popover(isPresented: $showsColor, arrowEdge: .bottom) {
+        QuickPropertiesColorPopover(
+          title: state.quickPropertiesTool == .text ? L10n.Common.text : L10n.Common.color,
+          selectedColor: state.quickStrokeColorBinding,
+          colors: state.quickPropertiesTool == .spotlight ? [.clear] + Self.strokeColors : Self.strokeColors,
+          role: .annotationStroke
+        ) {
+          showsColor = false
+        }
+      }
+
+      Button {
+        showsStyle.toggle()
+      } label: {
+        pillLabel {
+          Image(systemName: hasStyle ? state.quickStrokeWidthIcon : "line.diagonal")
+            .font(.system(size: 13, weight: .semibold))
+        }
+      }
+      .buttonStyle(.plain)
+      .disabled(!hasStyle)
+      .help(state.quickStrokeWidthLabel)
+      .popover(isPresented: $showsStyle, arrowEdge: .bottom) {
+        AnnotateQuickPropertiesBar(state: state)
+          .padding(.horizontal, 12)
+          .frame(width: 820, height: 48)
+      }
+    }
+    .opacity(hasStyle ? 1 : 0.5)
+  }
+
+  private func pillLabel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    HStack(spacing: 4) {
+      content()
+      Image(systemName: "chevron.down")
+        .font(.system(size: 7, weight: .bold))
+        .opacity(0.55)
+    }
+    .foregroundColor(.primary)
+    .frame(width: Self.pillWidth, height: ControlMetrics.toolbarButton)
+    .background(
+      Capsule(style: .continuous)
+        .fill(Color(nsColor: .controlBackgroundColor))
+        .shadow(color: .black.opacity(0.14), radius: 0.5, y: 0.5)
+    )
+    .contentShape(Capsule())
+  }
+}

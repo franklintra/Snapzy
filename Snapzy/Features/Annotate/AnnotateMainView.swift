@@ -12,7 +12,6 @@ struct AnnotateMainView: View {
   @StateObject var state: AnnotateState
   let eventRouter: AnnotateWindowEventRouter
   @ObservedObject private var themeManager = ThemeManager.shared
-  private let quickPropertiesBarHeight: CGFloat = 48
 
   var body: some View {
     VStack(spacing: 0) {
@@ -23,33 +22,28 @@ struct AnnotateMainView: View {
           .padding(.top, 0) // Add top padding for traffic lights
           .background(AnnotateChrome.barBackground)
 
-        Divider()
-          .background(Color(nsColor: .separatorColor))
-
-        AnnotateQuickPropertiesBar(state: state)
-          .frame(height: quickPropertiesBarHeight)
-          .background(AnnotateChrome.barBackground)
-
+        // Fork: no second row. The style lives in the top bar's colour and stroke pills,
+        // as in CleanShot X.
         Divider()
           .background(Color(nsColor: .separatorColor))
       }
 
       HStack(spacing: 0) {
-        // Hide sidebar in preview mode
-        if state.showSidebar && state.editorMode != .preview {
-          AnnotateSidebarView(state: state)
-            .equatable()
-            .frame(width: 240)
-            .transition(.move(edge: .leading))
-
-          Divider()
-            .background(Color.white.opacity(0.1))
-        }
-
         AnnotateCanvasView(state: state, eventRouter: eventRouter)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(Rectangle()) // Constrain hit-test area to frame bounds
           .clipped() // Prevent canvas content from overlapping toolbar/bottombar
+
+        // Fork: the background panel sits on the right, as in CleanShot X.
+        if state.showSidebar && state.editorMode != .preview {
+          Divider()
+            .background(Color.white.opacity(0.1))
+
+          AnnotateSidebarView(state: state)
+            .equatable()
+            .frame(width: 240)
+            .transition(.move(edge: .trailing))
+        }
       }
 
       Divider()

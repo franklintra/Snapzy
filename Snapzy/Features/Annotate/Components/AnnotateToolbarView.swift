@@ -108,7 +108,12 @@ private struct AnnotateToolbarContent: View, Equatable {
         selectedTool: snapshot.selectedTool,
         leading: { annotationToolButton(for: .selection) },
         item: { collapsibleItemButton($0) },
-        trailing: { undoRedoGroup }
+        trailing: {
+          HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {
+            AnnotateTopBarStyleControls(state: state)
+            undoRedoGroup
+          }
+        }
       )
 
       registeredActionButtons
@@ -372,6 +377,8 @@ enum AnnotateToolbarCollapseLayout {
   static let backgroundCutoutLeadingPadding: CGFloat = 2
   /// Inset of the grey tool capsule on each side.
   static let groupPadding: CGFloat = 3
+  /// CleanShot X's eleven drawing tools (the head of `drawableTools`).
+  static let primaryToolCount = 11
 
   private static let button = ControlMetrics.toolbarButton
   /// `ToolbarButton` with `showsMenuIndicator`: glyph (button - 4) + leading 2 + chevron + trailing 4.
@@ -379,7 +386,7 @@ enum AnnotateToolbarCollapseLayout {
   /// Toolbar item spacing + divider (1 + 2×4 padding) + spacing + undo/redo pair.
   private static let trailingGroups: CGFloat = {
     let spacing = WindowSpacingConfiguration.default.toolbarItemSpacing
-    return spacing + 9 + spacing + (button * 2 + itemSpacing)
+    return spacing + 9 + spacing + AnnotateTopBarStyleControls.width + spacing + (button * 2 + itemSpacing)
   }()
 
   static func visibleCount(items: [AnnotateToolbarCollapsibleItem], availableWidth: CGFloat) -> Int {
@@ -429,7 +436,8 @@ private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing
   @State private var visibleCount: Int?
 
   var body: some View {
-    let count = min(visibleCount ?? items.count, items.count)
+    // Fork: only CleanShot X's tools stay in the bar; Snapzy's extras always live in "More".
+    let count = min(visibleCount ?? items.count, items.count, AnnotateToolbarCollapseLayout.primaryToolCount)
     let visible = items.prefix(count)
     let overflow = Array(items.dropFirst(count))
 
