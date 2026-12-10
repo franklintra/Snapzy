@@ -2233,8 +2233,9 @@ private struct QuickPropertiesDivider: View {
 // MARK: - Top bar style pills (fork)
 
 /// Fork: CleanShot X keeps the active tool's style in the top bar as two pills: a colour
-/// swatch and a stroke button. The colour pill opens the palette; the stroke pill opens every
-/// other property of the tool (size, corners, line style, text, ...) in a popover. With the
+/// swatch and a stroke button. The colour pill opens the palette; the stroke pill opens a
+/// short menu of stroke widths, like CleanShot's, whose last item opens every other property
+/// of the tool (corners, line style, text, ...) in a popover. With the
 /// pixelate tool, the bar shows CleanShot's pixelate controls instead: a style menu (Pixelate,
 /// Blur (secure), Blur (smooth), Black Out, then Snapzy's extra styles under More Styles) and
 /// an intensity slider.
@@ -2243,6 +2244,10 @@ struct AnnotateTopBarStyleControls: View {
   @State private var showsColor = false
   @State private var showsStyle = false
   @State private var blurMenuAnchor = MenuAnchor()
+  @State private var strokeMenuAnchor = MenuAnchor()
+
+  /// Stroke widths offered by the stroke menu, on the 1–20 control scale.
+  static let strokeMenuWidths: [CGFloat] = [1, 3, 5, 8, 12]
 
   private static let strokeColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .white, .black]
 
@@ -2351,8 +2356,10 @@ struct AnnotateTopBarStyleControls: View {
         showsColor.toggle()
       } label: {
         pillLabel {
+          // With no colour to edit (selection tool), CleanShot X still shows the current
+          // colour, never an empty "none" swatch.
           QuickPropertiesColorSwatch(
-            color: hasColor ? state.quickStrokeColorBinding.wrappedValue : Color.secondary.opacity(0.4),
+            color: hasColor ? state.quickStrokeColorBinding.wrappedValue : Self.restingSwatchColor(state.strokeColor),
             isSelected: false,
             size: 16
           )
@@ -2373,7 +2380,7 @@ struct AnnotateTopBarStyleControls: View {
       }
 
       Button {
-        showsStyle.toggle()
+        presentStrokeMenu()
       } label: {
         pillLabel {
           Image(systemName: hasStyle ? state.quickStrokeWidthIcon : "line.diagonal")
@@ -2381,6 +2388,7 @@ struct AnnotateTopBarStyleControls: View {
         }
       }
       .buttonStyle(.plain)
+      .background(MenuAnchorView(anchor: strokeMenuAnchor))
       .disabled(!hasStyle)
       .help(state.quickStrokeWidthLabel)
       .popover(isPresented: $showsStyle, arrowEdge: .bottom) {
@@ -2390,6 +2398,54 @@ struct AnnotateTopBarStyleControls: View {
       }
     }
     .opacity(hasStyle ? 1 : 0.5)
+  }
+
+  /// The colour shown on the pill when the active tool has none (a clear colour would read
+  /// as "none").
+  static func restingSwatchColor(_ color: Color) -> Color {
+    AnnotateColorPaletteStore.isClear(color) ? .red : color
+  }
+
+  /// CleanShot's stroke menu: a few widths drawn as lines, the current one checked. Tools
+  /// without a stroke width go straight to the full properties.
+  private func presentStrokeMenu() {
+    guard state.quickPropertiesSupportsStrokeWidth, let view = strokeMenuAnchor.view else {
+      showsStyle = true
+      return
+    }
+    let current = state.quickStrokeWidthBinding.wrappedValue
+    let nearest = Self.strokeMenuWidths.min { abs($0 - current) < abs($1 - current) }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    for width in Self.strokeMenuWidths {
+      let item = ClosureMenuItem(title: "", keyEquivalent: "") { [weak state] in
+        state?.quickStrokeWidthBinding.wrappedValue = width
+      }
+      item.image = Self.strokeLineImage(width: width)
+      item.state = width == nearest ? .on : .off
+      item.setAccessibilityLabel("\(state.quickStrokeWidthLabel) \(Int(width))")
+      menu.addItem(item)
+    }
+    menu.addItem(.separator())
+    menu.addItem(ClosureMenuItem(title: L10n.Common.more, keyEquivalent: "") {
+      showsStyle = true
+    })
+    let origin = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
+    menu.popUp(positioning: nil, at: origin, in: view)
+  }
+
+  /// A rounded line, as thick as the stroke it stands for (scaled to fit a menu row).
+  static func strokeLineImage(width: CGFloat) -> NSImage {
+    let size = NSSize(width: 64, height: 16)
+    let thickness = min(max(1, width * 0.9), 12)
+    let image = NSImage(size: size, flipped: false) { rect in
+      NSColor.black.setFill()
+      let line = NSRect(x: 2, y: (rect.height - thickness) / 2, width: rect.width - 4, height: thickness)
+      NSBezierPath(roundedRect: line, xRadius: thickness / 2, yRadius: thickness / 2).fill()
+      return true
+    }
+    image.isTemplate = true
+    return image
   }
 
   private func pillLabel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
