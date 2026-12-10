@@ -7009,6 +7009,23 @@ nonisolated enum L10n {
       defaultValue: "Blur Type",
       comment: "Section title for annotate blur type controls"
     )
+    // Fork: CleanShot X names for the pixelate tool's styles.
+    static let blurStylePixelate = string("annotate.blur-style.pixelate", defaultValue: "Pixelate", comment: "Pixelate tool style: square blocks")
+    static let blurStyleSecure = string("annotate.blur-style.secure", defaultValue: "Blur (secure)", comment: "Pixelate tool style: irreversible blur")
+    static let blurStyleSmooth = string("annotate.blur-style.smooth", defaultValue: "Blur (smooth)", comment: "Pixelate tool style: gaussian blur")
+    static let blurStyleBlackOut = string("annotate.blur-style.black-out", defaultValue: "Black Out", comment: "Pixelate tool style: solid black box")
+    static let blurStyleMore = string("annotate.blur-style.more", defaultValue: "More Styles", comment: "Submenu with the extra pixelate styles")
+    static let blurIntensity = string("annotate.blur.intensity", defaultValue: "Intensity", comment: "Pixelate tool intensity slider")
+    static let secureBlurDescription = string(
+      "annotate.blur-style.secure-description",
+      defaultValue: "Destroys the pixels underneath: the text cannot be recovered.",
+      comment: "Sidebar description of the secure blur style"
+    )
+    static let blackOutDescription = string(
+      "annotate.blur-style.black-out-description",
+      defaultValue: "Covers the area with solid black.",
+      comment: "Sidebar description of the black out style"
+    )
     static let pixelated = string(
       "annotate.pixelated",
       defaultValue: "Pixelated",

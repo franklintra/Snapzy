@@ -7022,7 +7022,7 @@ final class AnnotateState: ObservableObject {
     case .blur:
       let value: CGFloat
       switch activeBlurType {
-      case .pixelated:
+      case .pixelated, .secureBlur, .blackOut:
         value = AnnotationProperties.pixelatedBlurSize(for: controlValue)
       case .gaussian:
         value = AnnotationProperties.gaussianBlurRadius(for: controlValue)

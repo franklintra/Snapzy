@@ -300,6 +300,8 @@ struct BlurTypeSection: View {
       let description: String = {
         switch state.blurType {
         case .pixelated: return L10n.AnnotateUI.pixelatedBlurDescription
+        case .secureBlur: return L10n.AnnotateUI.secureBlurDescription
+        case .blackOut: return L10n.AnnotateUI.blackOutDescription
         case .gaussian: return L10n.AnnotateUI.gaussianBlurDescription
         case .hexagonal: return L10n.AnnotateUI.hexagonalBlurDescription
         case .crystallized: return L10n.AnnotateUI.crystallizedBlurDescription

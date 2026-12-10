@@ -771,7 +771,7 @@ nonisolated struct AnnotationRenderer {
           context.interpolationQuality = .none
           context.draw(cachedImage, in: renderBounds)
           context.restoreGState()
-        case .gaussian, .hexagonal, .crystallized, .pointillism, .halftone, .tape, .washi:
+        case .gaussian, .secureBlur, .blackOut, .hexagonal, .crystallized, .pointillism, .halftone, .tape, .washi:
           context.interpolationQuality = .high
           context.draw(cachedImage, in: renderBounds)
         }
@@ -790,6 +790,15 @@ nonisolated struct AnnotationRenderer {
         region: renderBounds,
         pixelSize: effectValue
       )
+    case .secureBlur:
+      BlurEffectRenderer.drawSecureBlurRegion(
+        in: context,
+        sourceImage: sourceImage,
+        region: renderBounds,
+        grainSize: effectValue
+      )
+    case .blackOut:
+      BlurEffectRenderer.drawBlackOutRegion(in: context, region: renderBounds)
     case .gaussian:
       BlurEffectRenderer.drawGaussianRegion(
         in: context,
@@ -891,6 +900,15 @@ nonisolated struct AnnotationRenderer {
           region: rect,
           pixelSize: effectValue
         )
+      case .secureBlur:
+        BlurEffectRenderer.drawSecureBlurRegion(
+          in: context,
+          sourceImage: sourceImage,
+          region: rect,
+          grainSize: effectValue
+        )
+      case .blackOut:
+        BlurEffectRenderer.drawBlackOutRegion(in: context, region: rect)
       case .gaussian:
         BlurEffectRenderer.drawGaussianRegion(
           in: context,
@@ -951,7 +969,7 @@ nonisolated struct AnnotationRenderer {
 
   private func blurEffectValue(for blurType: BlurType, controlValue: CGFloat) -> CGFloat {
     switch blurType {
-    case .pixelated:
+    case .pixelated, .secureBlur, .blackOut:
       AnnotationProperties.pixelatedBlurSize(for: controlValue)
     case .gaussian:
       AnnotationProperties.gaussianBlurRadius(for: controlValue)

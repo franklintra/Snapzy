@@ -278,6 +278,17 @@ final class BlurCacheManager {
         destRegion: localRegion,
         pixelSize: effectValue
       )
+    case .secureBlur:
+      BlurEffectRenderer.drawSecureBlurRegion(
+        in: context,
+        sourceCGImage: sourceCGImage,
+        sourceSize: sourceSize,
+        sourceRegion: bounds,
+        destRegion: localRegion,
+        grainSize: effectValue
+      )
+    case .blackOut:
+      BlurEffectRenderer.drawBlackOutRegion(in: context, region: localRegion)
     case .gaussian:
       BlurEffectRenderer.drawGaussianRegion(
         in: context,

@@ -2234,7 +2234,10 @@ private struct QuickPropertiesDivider: View {
 
 /// Fork: CleanShot X keeps the active tool's style in the top bar as two pills: a colour
 /// swatch and a stroke button. The colour pill opens the palette; the stroke pill opens every
-/// other property of the tool (size, corners, line style, text, ...) in a popover.
+/// other property of the tool (size, corners, line style, text, ...) in a popover. With the
+/// pixelate tool, the bar shows CleanShot's pixelate controls instead: a style menu (Pixelate,
+/// Blur (secure), Blur (smooth), Black Out, then Snapzy's extra styles under More Styles) and
+/// an intensity slider.
 struct AnnotateTopBarStyleControls: View {
   @ObservedObject var state: AnnotateState
   @State private var showsColor = false
@@ -2242,13 +2245,98 @@ struct AnnotateTopBarStyleControls: View {
 
   private static let strokeColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .white, .black]
 
-  static let width: CGFloat = 2 * pillWidth + 6
+  static let width: CGFloat = 170
   private static let pillWidth: CGFloat = 46
+  private static let intensitySliderWidth: CGFloat = 80
+
+  private var showsBlurControls: Bool {
+    state.showsQuickPropertiesBar && state.quickPropertiesTool == .blur && state.quickPropertiesSupportsBlurType
+  }
 
   var body: some View {
+    Group {
+      if showsBlurControls {
+        blurControls
+      } else {
+        styleControls
+      }
+    }
+    .frame(width: Self.width, alignment: .trailing)
+  }
+
+  // MARK: Pixelate tool
+
+  private var blurControls: some View {
+    let style = state.quickBlurTypeBinding.wrappedValue
+    return HStack(spacing: 6) {
+      Menu {
+        ForEach(BlurType.cleanShotStyles) { type in
+          blurStyleButton(type, selected: style)
+        }
+        Divider()
+        Menu(L10n.AnnotateUI.blurStyleMore) {
+          ForEach(BlurType.extraStyles) { type in
+            blurStyleButton(type, selected: style)
+          }
+        }
+        Divider()
+        Button {
+          state.autoRedactSensitiveData()
+        } label: {
+          Label(L10n.AnnotateUI.autoRedactSensitiveData, systemImage: "shield.lefthalf.filled")
+        }
+        .disabled(!state.hasImage || state.isSensitiveRedactionScanning)
+        ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
+          Button {
+            state.autoRedactVisual(target)
+          } label: {
+            Label(L10n.AnnotateUI.autoRedact(target), systemImage: target.quickPropertiesIcon)
+          }
+          .disabled(!state.hasImage || state.isSensitiveRedactionScanning)
+        }
+      } label: {
+        pillLabel {
+          Image(systemName: style.icon)
+            .font(.system(size: 13, weight: .semibold))
+        }
+      }
+      .menuStyle(.borderlessButton)
+      .menuIndicator(.hidden)
+      .fixedSize()
+      .help(style.displayName)
+      .accessibilityLabel(L10n.AnnotateUI.blurType)
+
+      Slider(
+        value: state.quickStrokeWidthBinding.stepped(by: 1, in: AnnotationProperties.controlValueRange),
+        in: AnnotationProperties.controlValueRange,
+        onEditingChanged: { state.setQuickPropertiesControlEditing($0) }
+      )
+      .controlSize(.small)
+      .frame(width: Self.intensitySliderWidth)
+      .disabled(style == .blackOut)
+      .help(L10n.AnnotateUI.blurIntensity)
+      .accessibilityLabel(L10n.AnnotateUI.blurIntensity)
+    }
+  }
+
+  private func blurStyleButton(_ type: BlurType, selected: BlurType) -> some View {
+    Button {
+      state.quickBlurTypeBinding.wrappedValue = type
+    } label: {
+      if type == selected {
+        Label(type.displayName, systemImage: "checkmark")
+      } else {
+        Label(type.displayName, systemImage: type.icon)
+      }
+    }
+  }
+
+  // MARK: Other tools
+
+  private var styleControls: some View {
     let hasColor = state.showsQuickPropertiesBar && state.quickPropertiesSupportsStrokeColor
     let hasStyle = state.showsQuickPropertiesBar
-    HStack(spacing: 6) {
+    return HStack(spacing: 6) {
       Button {
         showsColor.toggle()
       } label: {

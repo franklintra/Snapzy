@@ -1098,3 +1098,166 @@ nonisolated enum BlurEffectRenderer {
     return min(adaptiveRadiusPx, maxRegionRadiusPx)
   }
 }
+
+// MARK: - Secure blur and black out (fork)
+
+extension BlurEffectRenderer {
+  /// Mean colour levels per channel. Quantizing the one value the output keeps leaves even less
+  /// of the source in it.
+  private static let secureColorLevels: Double = 16
+
+  /// Fork: CleanShot X's "Blur (secure)". The pixels under the region are never blurred or
+  /// pixelated, so no deblur or depixelization can bring the text back: the region becomes its
+  /// quantized mean colour plus a soft grain drawn from a seed that depends only on the region's
+  /// size. The output therefore depends on the content only through one averaged colour.
+  static func drawSecureBlurRegion(
+    in context: CGContext,
+    sourceCGImage cgImage: CGImage,
+    sourceSize: CGSize,
+    sourceRegion: CGRect,
+    destRegion: CGRect,
+    grainSize: CGFloat
+  ) {
+    guard sourceRegion.width > 0, sourceRegion.height > 0, destRegion.width > 0, destRegion.height > 0 else { return }
+    guard let mapping = makeSecureMapping(sourceSize: sourceSize, cgImage: cgImage, sourceRegion: sourceRegion, destRegion: destRegion),
+          let cropped = cgImage.cropping(to: mapping.pixels),
+          let mean = quantizedMeanColor(of: cropped) else {
+      drawBlackOutRegion(in: context, region: destRegion)
+      return
+    }
+    let dest = mapping.dest
+    context.saveGState()
+    context.setFillColor(mean)
+    context.fill(dest)
+    if let grain = secureGrainImage(for: dest.size, cellSize: max(6, grainSize)) {
+      context.interpolationQuality = .high
+      context.draw(grain, in: dest)
+    }
+    context.restoreGState()
+  }
+
+  static func drawSecureBlurRegion(
+    in context: CGContext,
+    sourceImage: NSImage,
+    region: CGRect,
+    grainSize: CGFloat
+  ) {
+    guard let cgImage = sourceImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+      drawBlackOutRegion(in: context, region: region)
+      return
+    }
+    drawSecureBlurRegion(
+      in: context,
+      sourceCGImage: cgImage,
+      sourceSize: sourceImage.size,
+      sourceRegion: region,
+      destRegion: region,
+      grainSize: grainSize
+    )
+  }
+
+  /// Fork: CleanShot X's "Black Out" style, a solid black box.
+  static func drawBlackOutRegion(in context: CGContext, region: CGRect) {
+    context.saveGState()
+    context.setFillColor(CGColor(gray: 0, alpha: 1))
+    context.fill(region)
+    context.restoreGState()
+  }
+
+  private static func makeSecureMapping(
+    sourceSize: CGSize,
+    cgImage: CGImage,
+    sourceRegion: CGRect,
+    destRegion: CGRect
+  ) -> (pixels: CGRect, dest: CGRect)? {
+    guard let mapping = makeRegionMapping(
+      sourceSize: sourceSize,
+      cgImage: cgImage,
+      sourceRegion: sourceRegion,
+      destRegion: destRegion
+    ) else { return nil }
+    return (mapping.targetPixelRegion, mapping.clampedDestRegion)
+  }
+
+  /// Exact mean of every pixel, quantized to `secureColorLevels` levels per channel.
+  static func quantizedMeanColor(of image: CGImage) -> CGColor? {
+    let width = image.width
+    let height = image.height
+    guard width > 0, height > 0 else { return nil }
+    let bytesPerRow = width * 4
+    var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+    let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+      guard let context = CGContext(
+        data: buffer.baseAddress,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: bytesPerRow,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      ) else { return false }
+      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+      return true
+    }
+    guard drawn else { return nil }
+
+    var sums = [UInt64](repeating: 0, count: 4)
+    var index = 0
+    while index < pixels.count {
+      sums[0] += UInt64(pixels[index])
+      sums[1] += UInt64(pixels[index + 1])
+      sums[2] += UInt64(pixels[index + 2])
+      sums[3] += UInt64(pixels[index + 3])
+      index += 4
+    }
+    let count = Double(width * height)
+    let alpha = Double(sums[3]) / count / 255
+    guard alpha > 0 else { return CGColor(gray: 0.5, alpha: 1) }
+    func level(_ sum: UInt64) -> CGFloat {
+      let value = min(1, Double(sum) / count / 255 / alpha)
+      return CGFloat((value * (secureColorLevels - 1)).rounded() / (secureColorLevels - 1))
+    }
+    let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    return CGColor(colorSpace: space, components: [level(sums[0]), level(sums[1]), level(sums[2]), 1])
+  }
+
+  /// Soft light/dark blotches that read as a frosted blur. Seeded only by the region's size, so
+  /// it carries no information about the pixels it covers.
+  private static func secureGrainImage(for size: CGSize, cellSize: CGFloat) -> CGImage? {
+    let columns = max(2, min(256, Int((size.width / cellSize).rounded(.up))))
+    let rows = max(2, min(256, Int((size.height / cellSize).rounded(.up))))
+    var state = UInt64(truncatingIfNeeded: columns &* 73_856_093 ^ rows &* 19_349_663) | 1
+    func next() -> UInt64 {
+      state &+= 0x9E37_79B9_7F4A_7C15
+      var z = state
+      z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+      z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+      return z ^ (z >> 31)
+    }
+    var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
+    for cell in 0..<(columns * rows) {
+      let random = next()
+      let light = random & 1 == 0
+      let alpha = UInt8(truncatingIfNeeded: (random >> 8) % 36)  // up to ~14 % opacity
+      let value: UInt8 = light ? alpha : 0  // premultiplied white or black
+      bytes[cell * 4] = value
+      bytes[cell * 4 + 1] = value
+      bytes[cell * 4 + 2] = value
+      bytes[cell * 4 + 3] = alpha
+    }
+    guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+    return CGImage(
+      width: columns,
+      height: rows,
+      bitsPerComponent: 8,
+      bitsPerPixel: 32,
+      bytesPerRow: columns * 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+      provider: provider,
+      decode: nil,
+      shouldInterpolate: true,
+      intent: .defaultIntent
+    )
+  }
+}

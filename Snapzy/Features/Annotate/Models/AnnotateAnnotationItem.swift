@@ -11,8 +11,12 @@ import SwiftUI
 
 /// Blur effect type for blur annotations
 nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
+  // Fork: CleanShot X's four styles come first, in its order: Pixelate, Blur (secure),
+  // Blur (smooth), Black Out. The rest are Snapzy extras, listed under "More Styles".
   case pixelated
+  case secureBlur
   case gaussian
+  case blackOut
   case hexagonal
   case crystallized
   case pointillism
@@ -26,8 +30,10 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
 
   var displayName: String {
     switch self {
-    case .pixelated: L10n.AnnotateUI.pixelated
-    case .gaussian: L10n.AnnotateUI.gaussian
+    case .pixelated: L10n.AnnotateUI.blurStylePixelate
+    case .secureBlur: L10n.AnnotateUI.blurStyleSecure
+    case .gaussian: L10n.AnnotateUI.blurStyleSmooth
+    case .blackOut: L10n.AnnotateUI.blurStyleBlackOut
     case .hexagonal: L10n.AnnotateUI.hexagonal
     case .crystallized: L10n.AnnotateUI.crystallized
     case .pointillism: L10n.AnnotateUI.pointillism
@@ -39,16 +45,22 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
 
   var icon: String {
     switch self {
-    case .pixelated: "square.grid.3x3"
+    case .pixelated: "checkerboard.rectangle"
+    case .secureBlur: "lock.rectangle"
     case .gaussian: "drop.halffull"
+    case .blackOut: "rectangle.fill"
     case .hexagonal: "hexagon"
     case .crystallized: "sparkles"
     case .pointillism: "circle.grid.3x3.fill"
-    case .halftone: "checkerboard.rectangle"
+    case .halftone: "circle.grid.cross"
     case .tape: "bandage"
     case .washi: "paintbrush"
     }
   }
+  /// CleanShot X's styles, shown directly in the style menu.
+  static let cleanShotStyles: [BlurType] = [.pixelated, .secureBlur, .gaussian, .blackOut]
+  /// Snapzy's extra styles, under "More Styles".
+  static var extraStyles: [BlurType] { allCases.filter { !cleanShotStyles.contains($0) } }
 }
 
 nonisolated enum WatermarkStyle: String, CaseIterable, Identifiable, Equatable {
