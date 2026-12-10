@@ -184,7 +184,8 @@ final class CaptureDelayCountdownController {
 // MARK: - HUD view
 
 /// The panel never becomes key, so the first click must reach SwiftUI directly.
-private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+/// Concrete rather than generic: Swift 6.3.3's -O inliner crashes on generic class deinits.
+private final class FirstMouseHostingView: NSHostingView<CaptureDelayCountdownView> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

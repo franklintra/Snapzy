@@ -138,6 +138,7 @@ struct QuickAccessEdgePeekView: View {
 }
 
 /// Clicks on a non-activating panel must work while another app is active.
-final class QuickAccessEdgePeekHostingView<Content: View>: NSHostingView<Content> {
+/// Concrete rather than generic: Swift 6.3.3's -O inliner crashes on generic class deinits.
+final class QuickAccessEdgePeekHostingView: NSHostingView<QuickAccessEdgePeekView> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
