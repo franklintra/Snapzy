@@ -42,6 +42,8 @@ final class AppCoordinator {
     AutomationServicesProvider.shared.install()
     // Event triggers (milestone 7): watchers start only for automations that use them.
     AutomationEventMonitor.shared.start()
+    // Immich shares parked while the server was unreachable retry from here.
+    ImmichUploadQueue.shared.start()
     #if DEBUG
       AutomationRunHUDController.shared.runDemoIfRequested()
     #endif

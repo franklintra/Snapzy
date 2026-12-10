@@ -25,6 +25,7 @@ struct HistoryContextMenu: View {
     }
 
     if CloudManager.shared.isConfigured {
+      // Shares through Immich and copies the link; an already shared file keeps its link.
       Button {
         manager.uploadToCloud(record)
       } label: {

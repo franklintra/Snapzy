@@ -218,6 +218,12 @@ enum SnapzyConfigurationExporter {
     } else if providerRaw == CloudProviderType.customHTTP.rawValue {
       // The uploader definitions stay on this Mac (Settings → Cloud); only the choice syncs.
       writer.value("custom_uploader", defaults.string(forKey: PreferencesKeys.cloudCustomUploaderID) ?? "")
+    } else if providerRaw == CloudProviderType.immich.rawValue {
+      // The Immich API key stays in the Keychain; the URLs and link expiry are portable.
+      writer.value("endpoint", defaults.string(forKey: PreferencesKeys.cloudEndpoint) ?? ImmichDefaults.baseURL)
+      writer.value("custom_domain", defaults.string(forKey: PreferencesKeys.cloudCustomDomain) ?? ImmichDefaults.publicBaseURL)
+      writer.value("expire_time", defaults.string(forKey: PreferencesKeys.cloudExpireTime) ?? CloudExpireTime.permanent.rawValue)
+      writer.value("immich_add_to_album", defaults.object(forKey: PreferencesKeys.cloudImmichAddToAlbum) as? Bool ?? true)
     } else if providerRaw == CloudProviderType.imgbb.rawValue {
       // The imgbb API key stays in the Keychain; only the expiration is portable.
       writer.value("expire_time", defaults.string(forKey: PreferencesKeys.cloudExpireTime) ?? CloudExpireTime.day7.rawValue)

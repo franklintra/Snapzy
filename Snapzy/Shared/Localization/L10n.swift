@@ -68,6 +68,7 @@ nonisolated enum L10n {
     ("cloud-transfer.", "Cloud"),
     ("cloud-usage.", "Cloud"),
     ("cloud.custom-uploader.", "Cloud"),
+    ("cloud.immich.", "Cloud"),
     ("shortcut-overlay.", "Shortcuts"),
     ("shortcut-recorder.", "Shortcuts"),
     ("shortcut-validation.", "Shortcuts"),
@@ -5414,6 +5415,11 @@ nonisolated enum L10n {
       "cloud-provider.google-drive",
       defaultValue: "Google Drive",
       comment: "Cloud provider display name"
+    )
+    static let immich = string(
+      "cloud-provider.immich",
+      defaultValue: "Immich",
+      comment: "Cloud provider display name for a self-hosted Immich server"
     )
     static let imgbb = string(
       "cloud-provider.imgbb",

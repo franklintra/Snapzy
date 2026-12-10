@@ -587,6 +587,9 @@ enum SnapzyConfigurationImporter {
     collectEnumString(&reader, "cloud", "uploads_window_position", allowed: CloudUploadFloatingPosition.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.cloudUploadsFloatingPosition)
     }
+    collectBool(&reader, "cloud", "immich_add_to_album", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.cloudImmichAddToAlbum)
+    }
     // Only which custom uploader is active; definitions are never imported.
     collectString(&reader, "cloud", "custom_uploader", mutations: &mutations) { raw in
       guard let id = UUID(uuidString: raw) else {

@@ -196,6 +196,8 @@ struct CloudSettingsView: View {
             }
           } else if config.providerType == .customHTTP {
             EmptyView()
+          } else if config.providerType == .immich {
+            ImmichConfiguredSummary(config: config)
           } else if config.providerType == .imgbb {
             LabeledContent(L10n.CloudSettings.imgbbAPIKey) {
               Text(verbatim: cloudManager.cachedMaskedAccessKey)
@@ -626,6 +628,7 @@ private struct CloudProviderSummaryRow: View {
     case .googleDrive: return "folder.fill"
     case .imgbb: return "photo.on.rectangle.angled"
     case .customHTTP: return "server.rack"
+    case .immich: return "photo.stack"
     }
   }
 
@@ -635,6 +638,8 @@ private struct CloudProviderSummaryRow: View {
       return config.bucket.isEmpty ? "Snapzy" : config.bucket
     case .imgbb:
       return "imgbb.com"
+    case .immich:
+      return ImmichDefaults.resolvedPublicBaseURL(config.customDomain).host ?? ImmichDefaults.publicBaseURL
     case .customHTTP:
       return CustomHTTPCloudProvider.storedUploaderID()
         .flatMap(customUploaderStore.uploader(id:))?.name
@@ -642,6 +647,61 @@ private struct CloudProviderSummaryRow: View {
     case .awsS3, .cloudflareR2:
       return config.bucket
     }
+  }
+}
+
+// MARK: - Immich
+
+/// Read-only Immich settings shown once the provider is saved.
+private struct ImmichConfiguredSummary: View {
+  let config: CloudConfiguration
+  @AppStorage(PreferencesKeys.cloudImmichAddToAlbum) private var addToAlbum = true
+  @State private var hasKey = true
+
+  var body: some View {
+    Group {
+      LabeledContent(L10n.Immich.serverURL) {
+        Text(verbatim: ImmichDefaults.resolvedBaseURL(config.endpoint).absoluteString)
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+      LabeledContent(L10n.Immich.publicURL) {
+        Text(verbatim: ImmichDefaults.resolvedPublicBaseURL(config.customDomain).absoluteString)
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+      LabeledContent(L10n.Immich.apiKey) {
+        if hasKey {
+          Text(L10n.CloudSettings.storedSecurelyInKeychain)
+        } else {
+          Label(L10n.Immich.apiKeyMissing, systemImage: "exclamationmark.triangle.fill")
+            .foregroundColor(.orange)
+        }
+      }
+      LabeledContent(L10n.CloudSettings.expireTime) {
+        Text(config.expireTime.displayName)
+      }
+      Toggle(L10n.Immich.addToAlbum, isOn: $addToAlbum)
+      ImmichInfoNotice()
+    }
+    .onAppear { hasKey = CloudManager.shared.hasImmichAPIKey() }
+  }
+}
+
+private struct ImmichInfoNotice: View {
+  var body: some View {
+    HStack(alignment: .top, spacing: 6) {
+      Image(systemName: "info.circle")
+        .foregroundColor(.secondary)
+        .font(.system(size: 12))
+        .padding(.top, 1)
+      Text(L10n.Immich.info)
+        .font(.system(size: 11))
+        .foregroundColor(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -914,7 +974,7 @@ private struct CloudCredentialFormView: View {
 
   @ObservedObject private var cloudManager = CloudManager.shared
 
-  @State private var providerType: CloudProviderType = .awsS3
+  @State private var providerType: CloudProviderType = .immich
   @State private var accessKey = ""
   @State private var secretKey = ""
   @State private var bucket = ""
@@ -935,6 +995,12 @@ private struct CloudCredentialFormView: View {
 
   // imgbb
   @State private var imgbbAPIKey = ""
+
+  // Immich
+  @State private var immichServerURL = ImmichDefaults.baseURL
+  @State private var immichPublicURL = ImmichDefaults.publicBaseURL
+  @State private var immichAPIKey = ""
+  @AppStorage(PreferencesKeys.cloudImmichAddToAlbum) private var immichAddToAlbum = true
 
   // Custom uploader
   @State private var customUploaderID: UUID?
@@ -1081,6 +1147,8 @@ private struct CloudCredentialFormView: View {
         }
       } else if providerType == .customHTTP {
         CustomUploaderSettingsSection(selectedID: $customUploaderID)
+      } else if providerType == .immich {
+        immichFormSections
       } else if providerType == .imgbb {
         Section(L10n.CloudSettings.imgbbCredentialsSection) {
           SettingRow(
@@ -1261,7 +1329,7 @@ private struct CloudCredentialFormView: View {
       }
 
       // Protection password section (custom uploaders keep nothing in the cloud Keychain items)
-      if providerType.usesCloudCredentials && (!isEditing || !hasExistingPassword) {
+      if providerType.usesCloudCredentials && providerType != .immich && (!isEditing || !hasExistingPassword) {
         Section(L10n.CloudSettings.protectionPasswordSection) {
           SettingRow(
             title: L10n.CloudSettings.password,
@@ -1385,6 +1453,43 @@ private struct CloudCredentialFormView: View {
     }
   }
 
+  // MARK: - Immich Form
+
+  @ViewBuilder
+  private var immichFormSections: some View {
+    Section(L10n.Immich.serverSection) {
+      SettingRow(title: L10n.Immich.serverURL, description: nil, tooltip: L10n.Immich.serverURLTooltip) {
+        TextField(ImmichDefaults.baseURL, text: $immichServerURL)
+          .textFieldStyle(.roundedBorder)
+          .frame(width: 240)
+      }
+      SettingRow(title: L10n.Immich.publicURL, description: nil, tooltip: L10n.Immich.publicURLTooltip) {
+        TextField(ImmichDefaults.publicBaseURL, text: $immichPublicURL)
+          .textFieldStyle(.roundedBorder)
+          .frame(width: 240)
+      }
+      SettingRow(title: L10n.Immich.apiKey, description: nil, tooltip: L10n.Immich.apiKeyTooltip) {
+        SecureField(L10n.Immich.apiKeyFromKeychain, text: $immichAPIKey)
+          .textFieldStyle(.roundedBorder)
+          .frame(width: 240)
+      }
+      Toggle(L10n.Immich.addToAlbum, isOn: $immichAddToAlbum)
+      ImmichInfoNotice()
+    }
+
+    Section(L10n.CloudSettings.fileExpirationSection) {
+      Picker(L10n.CloudSettings.expireTime, selection: $expireTime) {
+        ForEach(CloudExpireTime.allCases, id: \.self) { time in
+          Text(time.displayName).tag(time)
+        }
+      }
+      Text(L10n.Immich.expirationInfo)
+        .font(.system(size: 11))
+        .foregroundColor(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
   // MARK: - Validation
 
   private var isFormValid: Bool {
@@ -1398,6 +1503,10 @@ private struct CloudCredentialFormView: View {
     }
     if providerType == .customHTTP {
       return customUploaderID.flatMap(customUploaderStore.uploader(id:)) != nil
+    }
+    if providerType == .immich {
+      // Empty fields fall back to the defaults and the login-keychain key.
+      return true
     }
     return !accessKey.trimmingCharacters(in: .whitespaces).isEmpty
       && !secretKey.trimmingCharacters(in: .whitespaces).isEmpty
@@ -1438,6 +1547,11 @@ private struct CloudCredentialFormView: View {
   private func handleSave() {
     if providerType == .customHTTP {
       saveCustomUploader()
+      return
+    }
+    // The Immich key comes from the login keychain; no extra settings password.
+    if providerType == .immich {
+      saveAndTest()
       return
     }
 
@@ -1489,10 +1603,16 @@ private struct CloudCredentialFormView: View {
     isValidating = true
 
     let isGoogle = providerType == .googleDrive
-    let isImgbb = providerType == .imgbb
+    let isImmich = providerType == .immich
+    let isImgbb = providerType == .imgbb || isImmich
     let usesObjectStorage = providerType.usesObjectStorage
-    let trimmedEndpoint = endpoint.trimmingCharacters(in: .whitespaces)
-    let trimmedCustomDomain = customDomain.trimmingCharacters(in: .whitespaces)
+    let trimmedEndpoint = isImmich
+      ? ImmichDefaults.resolvedBaseURL(immichServerURL).absoluteString
+      : endpoint.trimmingCharacters(in: .whitespaces)
+    let trimmedCustomDomain = isImmich
+      ? ImmichDefaults.resolvedPublicBaseURL(immichPublicURL).absoluteString
+      : customDomain.trimmingCharacters(in: .whitespaces)
+    let keepsURLs = usesObjectStorage || isImmich
 
     let config = CloudConfiguration(
       providerType: providerType,
@@ -1500,8 +1620,8 @@ private struct CloudCredentialFormView: View {
         ? googleFolderName.trimmingCharacters(in: .whitespaces)
         : (isImgbb ? "" : bucket.trimmingCharacters(in: .whitespaces)),
       region: usesObjectStorage ? region.trimmingCharacters(in: .whitespaces) : "",
-      endpoint: usesObjectStorage && !trimmedEndpoint.isEmpty ? trimmedEndpoint : nil,
-      customDomain: usesObjectStorage && !trimmedCustomDomain.isEmpty ? trimmedCustomDomain : nil,
+      endpoint: keepsURLs && !trimmedEndpoint.isEmpty ? trimmedEndpoint : nil,
+      customDomain: keepsURLs && !trimmedCustomDomain.isEmpty ? trimmedCustomDomain : nil,
       expireTime: isGoogle ? .permanent : expireTime
     )
 
@@ -1514,6 +1634,10 @@ private struct CloudCredentialFormView: View {
         trimmedSecretKey = googleClientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
       case .imgbb:
         trimmedAccessKey = imgbbAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        trimmedSecretKey = ""
+      case .immich:
+        // Empty: the provider uses the login-keychain key.
+        trimmedAccessKey = immichAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         trimmedSecretKey = ""
       case .awsS3, .cloudflareR2:
         trimmedAccessKey = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1605,6 +1729,16 @@ private struct CloudCredentialFormView: View {
       return
     }
 
+    if config.providerType == .immich {
+      immichServerURL = ImmichDefaults.resolvedBaseURL(config.endpoint).absoluteString
+      immichPublicURL = ImmichDefaults.resolvedPublicBaseURL(config.customDomain).absoluteString
+      // Left empty on purpose: the stored key stays hidden and is kept unless replaced.
+      immichAPIKey = ""
+      endpoint = ""
+      customDomain = ""
+      return
+    }
+
     if config.providerType == .customHTTP {
       customUploaderID = CustomHTTPCloudProvider.storedUploaderID()
       return
@@ -1633,6 +1767,8 @@ private struct CloudCredentialFormView: View {
       applyImportedPayload(importedPayload)
     } else if isEditing {
       loadExistingConfig()
+    } else if providerType == .immich {
+      expireTime = .permanent
     }
   }
 
@@ -1650,6 +1786,16 @@ private struct CloudCredentialFormView: View {
       imgbbAPIKey = payload.accessKey
       accessKey = ""
       secretKey = ""
+    }
+
+    if payload.configuration.providerType == .immich {
+      immichAPIKey = payload.accessKey
+      immichServerURL = ImmichDefaults.resolvedBaseURL(payload.configuration.endpoint).absoluteString
+      immichPublicURL = ImmichDefaults.resolvedPublicBaseURL(payload.configuration.customDomain).absoluteString
+      accessKey = ""
+      secretKey = ""
+      endpoint = ""
+      customDomain = ""
     }
 
     if payload.configuration.providerType == .googleDrive {

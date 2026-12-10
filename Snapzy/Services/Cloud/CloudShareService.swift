@@ -25,7 +25,8 @@ final class CloudShareService {
 
     let result = try await CloudManager.shared.upload(fileURL: fileURL)
 
-    if let oldKey {
+    // Immich returns the same link for an unchanged file; never delete it.
+    if let oldKey, oldKey != result.key {
       Task.detached(priority: .utility) {
         do {
           try await CloudManager.shared.deleteByKey(key: oldKey)

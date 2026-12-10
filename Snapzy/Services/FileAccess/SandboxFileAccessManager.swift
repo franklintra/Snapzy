@@ -28,15 +28,21 @@ final class SandboxFileAccessManager {
   /// - Parameters:
   ///   - isSandboxed: overrides the runtime sandbox check (tests).
   ///   - onExportLocationReset: replaces the default "folder reset" toast (tests).
+  ///   - defaultExportDirectory: replaces the default folder (tests, so a real
+  ///     ~/Pictures/Captures d'écran on the machine does not change the outcome).
   init(
     defaults: UserDefaults,
     isSandboxed: Bool? = nil,
-    onExportLocationReset: ((URL) -> Void)? = nil
+    onExportLocationReset: ((URL) -> Void)? = nil,
+    defaultExportDirectory: URL? = nil
   ) {
     self.defaults = defaults
     self.isSandboxedOverride = isSandboxed
     self.exportLocationResetHandler = onExportLocationReset
+    self.defaultExportDirectoryOverride = defaultExportDirectory
   }
+
+  private let defaultExportDirectoryOverride: URL?
 
   /// Explicit and nonisolated: the synthesized main-actor deinit hops through the
   /// back-deployed swift_task_deinitOnExecutor, which aborts on macOS 13-15 (#668).
@@ -87,11 +93,17 @@ final class SandboxFileAccessManager {
     }
   }
 
+  /// Fork default: ~/Pictures/Captures d'écran, the folder synced with the Immich album.
   var defaultExportDirectory: URL {
-    if let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first {
-      return desktop.appendingPathComponent("Snapzy", isDirectory: true)
+    if let defaultExportDirectoryOverride {
+      return defaultExportDirectoryOverride
     }
-    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Snapzy", isDirectory: true)
+    if let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first {
+      return pictures.appendingPathComponent(ImmichDefaults.albumName, isDirectory: true)
+    }
+    return FileManager.default.homeDirectoryForCurrentUser
+      .appendingPathComponent("Pictures", isDirectory: true)
+      .appendingPathComponent(ImmichDefaults.albumName, isDirectory: true)
   }
 
   func ensureExportLocationInitialized() {

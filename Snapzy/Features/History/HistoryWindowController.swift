@@ -10,6 +10,7 @@ import Carbon.HIToolbox
 
 extension Notification.Name {
   static let historyCopySelection = Notification.Name("historyCopySelection")
+  static let historyShareSelection = Notification.Name("historyShareSelection")
   static let historyActivateSelection = Notification.Name("historyActivateSelection")
   static let historyDeleteSelection = Notification.Name("historyDeleteSelection")
   static let historySelectAll = Notification.Name("historySelectAll")
@@ -23,6 +24,23 @@ final class HistoryWindow: NSWindow {
     }
 
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+    // ⌘⇧C shares the selection (links copied one per line); ⌘V shares the clipboard.
+    if event.keyCode == 8 && flags == [.command, .shift] {
+      if isTextInputActive {
+        return super.performKeyEquivalent(with: event)
+      }
+      NotificationCenter.default.post(name: .historyShareSelection, object: self)
+      return true
+    }
+
+    if event.keyCode == 9 && flags == .command {
+      if isTextInputActive {
+        return super.performKeyEquivalent(with: event)
+      }
+      ImmichShareCoordinator.shared.shareClipboard()
+      return true
+    }
 
     if event.keyCode == 8 && flags == .command {
       if isTextInputActive {

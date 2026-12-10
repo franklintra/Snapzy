@@ -119,6 +119,9 @@ struct SnapzyDeepLinkHandler {
       AppStatusBarController.shared.openPreferencesWindow(tab: tab)
     case .runAutomation(let ref):
       runAutomation(ref, url: url)
+    case .share(let files):
+      // Media only (images, GIFs, videos): see ImmichShareCoordinator.isShareable.
+      ImmichShareCoordinator.shared.shareFromDeepLink(paths: files)
     case .importAutomation(let remote):
       // Downloads (https, ≤ 256 KB) into the import sheet; nothing is added or enabled on its own.
       AutomationImportCoordinator.shared.open(remoteURL: remote)
@@ -170,6 +173,8 @@ enum SnapzyDeepLinkAction: Equatable {
   case runAutomation(AutomationRef)
   /// `snapzy://automation/import?url=https://…` (milestone 6).
   case importAutomation(URL)
+  /// `snapzy://share?path=<percent-encoded absolute path>` (repeatable; `file=` also works).
+  case share([URL])
 
   init?(url: URL) {
     guard url.scheme?.lowercased() == "snapzy" else { return nil }
@@ -226,6 +231,10 @@ enum SnapzyDeepLinkAction: Equatable {
       self = .openVideoEditor
     case "open/cloud-uploads", "cloud-uploads", "uploads", "open-uploads":
       self = .openCloudUploads
+    case "share", "share/file", "share-file":
+      let files = Self.shareFileURLs(from: components)
+      guard !files.isEmpty else { return nil }
+      self = .share(files)
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "tools/pick-color", "pick-color", "color-picker":
@@ -284,6 +293,7 @@ enum SnapzyDeepLinkAction: Equatable {
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"
     case .runAutomation: return "runAutomation"
     case .importAutomation: return "importAutomation"
+    case .share(let files): return "share(\(files.count))"
     }
   }
 
@@ -328,6 +338,20 @@ enum SnapzyDeepLinkAction: Equatable {
       return url.standardizedFileURL
     }
     return URL(fileURLWithPath: (value as NSString).expandingTildeInPath).standardizedFileURL
+  }
+
+  private static func shareFileURLs(from components: URLComponents?) -> [URL] {
+    components?.queryItems?
+      .filter { ["path", "file"].contains($0.name.lowercased()) }
+      .compactMap { item in
+        guard let value = item.value, !value.isEmpty else { return nil }
+        if let url = URL(string: value), url.isFileURL {
+          return url.standardizedFileURL
+        }
+        let expanded = (value as NSString).expandingTildeInPath
+        guard expanded.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: expanded).standardizedFileURL
+      } ?? []
   }
 
   private static func combineFileURLs(from components: URLComponents?) -> [URL] {

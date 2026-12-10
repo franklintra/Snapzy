@@ -17,6 +17,7 @@ enum CloudKeychainItem {
   case googleClientId
   case googleClientSecret
   case imgbbAPIKey
+  case immichAPIKey
 
   var account: String {
     switch self {
@@ -34,6 +35,8 @@ enum CloudKeychainItem {
       return "com.trongduong.snapzy.cloud.google.clientSecret"
     case .imgbbAPIKey:
       return "com.trongduong.snapzy.cloud.imgbb.apiKey"
+    case .immichAPIKey:
+      return "com.trongduong.snapzy.cloud.immich.apiKey"
     }
   }
 
@@ -43,7 +46,7 @@ enum CloudKeychainItem {
       return ["com.snapzy.cloud.accessKey"]
     case .secretKey:
       return ["com.snapzy.cloud.secretKey"]
-    case .passwordHash, .googleRefreshToken, .googleClientId, .googleClientSecret, .imgbbAPIKey:
+    case .passwordHash, .googleRefreshToken, .googleClientId, .googleClientSecret, .imgbbAPIKey, .immichAPIKey:
       return []
     }
   }
@@ -407,6 +410,8 @@ struct CloudKeychainStore {
       return "googleClientSecret"
     case .imgbbAPIKey:
       return "imgbbAPIKey"
+    case .immichAPIKey:
+      return "immichAPIKey"
     }
   }
 }

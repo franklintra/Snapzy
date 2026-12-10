@@ -260,6 +260,12 @@ enum PreferencesKeys {
   nonisolated static let cloudCustomUploaders = "cloud.customUploaders"
   /// UUID of the custom uploader used when the Cloud provider is `custom_http`.
   nonisolated static let cloudCustomUploaderID = "cloud.customUploaderID"
+  /// Bool, default true: put each Immich upload in the "Captures d'écran" album.
+  nonisolated static let cloudImmichAddToAlbum = "cloud.immich.addToAlbum"
+  /// Id of that album on the server, cached after the first lookup or creation.
+  nonisolated static let cloudImmichAlbumID = "cloud.immich.albumID"
+  /// Set once Immich was selected as the default provider, so a reset is not undone.
+  nonisolated static let cloudImmichDefaultApplied = "cloud.immich.defaultApplied"
 
   // Automations
   /// JSON `[Automation]`.

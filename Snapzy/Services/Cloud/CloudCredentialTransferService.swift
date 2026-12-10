@@ -265,6 +265,7 @@ enum CloudCredentialTransferService {
       !payload.accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       // imgbb has a single API key, carried in `accessKey`.
       payload.configuration.providerType == .imgbb
+        || payload.configuration.providerType == .immich
         || !payload.secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else {
       DiagnosticLogger.shared.log(.warning, .cloud, "Cloud credential archive payload validation failed")

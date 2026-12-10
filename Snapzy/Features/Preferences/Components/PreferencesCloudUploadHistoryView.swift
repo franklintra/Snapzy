@@ -266,6 +266,7 @@ enum HistorySortOrder: String, CaseIterable {
 struct CloudUploadHistoryView: View {
   @ObservedObject private var store = CloudUploadHistoryStore.shared
   @ObservedObject private var cloudManager = CloudManager.shared
+  @ObservedObject private var immichQueue = ImmichUploadQueue.shared
   @ObservedObject private var themeManager = ThemeManager.shared
   @AppStorage(PreferencesKeys.historyBackgroundStyle) private var backgroundStyle: HistoryBackgroundStyle = .defaultStyle
   @Environment(\.colorScheme) private var colorScheme
@@ -341,6 +342,7 @@ struct CloudUploadHistoryView: View {
       VStack(spacing: 18) {
         toolbar
         errorBanner
+        ImmichQueueStrip(queue: immichQueue)
         contentArea
       }
       .padding(.horizontal, 20)
@@ -814,6 +816,73 @@ struct CloudUploadHistoryView: View {
 }
 
 // MARK: - Expanded Cloud Upload Card
+
+// MARK: - Immich Queue
+
+/// Shares waiting for the Immich server, shown above the uploaded items.
+private struct ImmichQueueStrip: View {
+  @ObservedObject var queue: ImmichUploadQueue
+
+  var body: some View {
+    if !queue.jobs.isEmpty {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 6) {
+          if queue.isProcessing {
+            ProgressView().controlSize(.small)
+          } else {
+            Image(systemName: "icloud.and.arrow.up")
+              .foregroundColor(.orange)
+          }
+          Text(L10n.Immich.queueTitle(queue.jobs.count))
+            .font(.system(size: 12, weight: .semibold))
+          Spacer()
+          Button(L10n.Immich.queueRetryAll) { queue.retryAll() }
+            .font(.system(size: 11))
+            .disabled(queue.isProcessing)
+        }
+        ForEach(queue.jobs) { job in
+          HStack(spacing: 8) {
+            Image(systemName: job.isStalled ? "exclamationmark.triangle.fill" : "clock")
+              .foregroundColor(job.isStalled ? .orange : .secondary)
+              .font(.system(size: 11))
+            VStack(alignment: .leading, spacing: 1) {
+              Text(verbatim: job.fileName)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+              if let error = job.lastError {
+                Text(job.isStalled ? L10n.Immich.queueStalled(error) : error)
+                  .font(.system(size: 10))
+                  .foregroundColor(.secondary)
+                  .lineLimit(1)
+                  .truncationMode(.tail)
+              }
+            }
+            Spacer(minLength: 4)
+            Button(L10n.Immich.queueRetry) { queue.retry(id: job.id) }
+              .font(.system(size: 10))
+              .disabled(queue.isProcessing)
+            Button {
+              queue.remove(id: job.id)
+            } label: {
+              Image(systemName: "xmark")
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10))
+            .help(L10n.Immich.queueRemove)
+          }
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(Color.orange.opacity(0.25), lineWidth: 1)
+      )
+    }
+  }
+}
 
 private struct CloudUploadExpandedCardView: View {
   let record: CloudUploadRecord
