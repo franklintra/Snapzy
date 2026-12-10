@@ -78,7 +78,7 @@ enum PreferencesKeys {
   static let screenshotLivePassthrough = "screenshot.livePassthrough"
   static let screenshotShowSelectionAreaOverlay = "screenshot.showSelectionAreaOverlay"
   /// Fork: dim the live screen as soon as area selection starts (default false, CleanShot X dims on drag).
-  static let screenshotDimBeforeDrag = "screenshot.dimBeforeDrag"
+  nonisolated static let screenshotDimBeforeDrag = "screenshot.dimBeforeDrag"
   static let screenshotReverseMagnifierZoomDirection = "screenshot.reverseMagnifierZoomDirection"
   static let screenshotAutoDetectWindowUnderCursor = "screenshot.autoDetectWindowUnderCursor"
   static let screenshotAutoDetectElementUnderCursor = "screenshot.autoDetectElementUnderCursor"
@@ -139,7 +139,9 @@ enum PreferencesKeys {
   static let ocrLinkDetectionEnabled = "ocr.linkDetectionEnabled"
   /// Fork: keep line breaks in text copied by Capture Text (default true, like upstream).
   /// CleanShot X's "Keep line breaks" setting; Capture Text without line breaks ignores it.
-  static let ocrKeepLineBreaks = "ocr.keepLineBreaks"
+  nonisolated static let ocrKeepLineBreaks = "ocr.keepLineBreaks"
+  /// Fork: BCP-47 language for text recognition (e.g. "fr-FR"); unset = interface language.
+  nonisolated static let ocrPrimaryLanguage = "ocr.primaryLanguage"
   static let ocrSelectedModel = "ocr.selectedModel"
   static let ocrCustomModels = "ocr.customModels"
   /// Snip to Translate target language (BCP-47). Unset = ask on first use.

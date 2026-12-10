@@ -78,7 +78,13 @@ final class AppLanguageManager: ObservableObject {
   }
 
   var activeOCRLanguageIdentifier: String {
-    activeEffectiveLanguageIdentifier
+    // Fork: CleanShot X lets text recognition use its own primary language
+    // (e.g. fr-FR) while the interface stays in another one.
+    if let override = UserDefaults.standard.string(forKey: PreferencesKeys.ocrPrimaryLanguage),
+       !override.isEmpty {
+      return override
+    }
+    return activeEffectiveLanguageIdentifier
   }
 
   func effectiveIdentifier(for selection: String) -> String {
