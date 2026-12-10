@@ -52,6 +52,18 @@
 
 import Foundation
 
+/// JSON embedded in the TOML export. Keys are sorted: a plain `JSONEncoder` orders
+/// dictionary keys differently from one encode to the next, so the exported file changed
+/// on every sync, rewrote `config.toml` and the applied-signature default, and that
+/// default change scheduled the next sync, about every 1.7 s for as long as Snapzy ran.
+nonisolated enum SnapzyConfigurationJSON {
+  static var encoder: JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    return encoder
+  }
+}
+
 enum SnapzyConfigurationAutomationsCodec {
   static let sectionName = "automations"
 
@@ -65,7 +77,7 @@ enum SnapzyConfigurationAutomationsCodec {
       writer.section("\(sectionName).\(automation.id.uuidString.lowercased())")
       writer.value("order", index)
       writer.value("name", automation.name)
-      if let data = try? JSONEncoder().encode(automation), let json = String(data: data, encoding: .utf8) {
+      if let data = try? SnapzyConfigurationJSON.encoder.encode(automation), let json = String(data: data, encoding: .utf8) {
         writer.value("data", json)
       }
       let captureValue: String
