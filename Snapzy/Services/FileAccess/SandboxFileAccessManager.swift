@@ -29,7 +29,7 @@ final class SandboxFileAccessManager {
   ///   - isSandboxed: overrides the runtime sandbox check (tests).
   ///   - onExportLocationReset: replaces the default "folder reset" toast (tests).
   ///   - defaultExportDirectory: replaces the default folder (tests, so a real
-  ///     ~/Pictures/Captures d'écran on the machine does not change the outcome).
+  ///     ~/Pictures/Screenshots on the machine does not change the outcome).
   init(
     defaults: UserDefaults,
     isSandboxed: Bool? = nil,
@@ -93,7 +93,7 @@ final class SandboxFileAccessManager {
     }
   }
 
-  /// Fork default: ~/Pictures/Captures d'écran, the folder synced with the Immich album.
+  /// Fork default: ~/Pictures/Screenshots, the folder synced with the Immich album.
   var defaultExportDirectory: URL {
     if let defaultExportDirectoryOverride {
       return defaultExportDirectoryOverride

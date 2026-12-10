@@ -4,7 +4,7 @@
 //
 //  A self-hosted Immich server as a share target, CleanShot Cloud style: upload the
 //  capture's exact bytes (archived, so it stays out of the photo timeline), put it in the
-//  "Captures d'écran" album, create a public shared link, and build the Immich Public
+//  "Screenshots" album, create a public shared link, and build the Immich Public
 //  Proxy URL `<public base>/share/<key>`. Deleting a share removes only its link: the
 //  asset stays in Immich and in the album, because the folder sync trashes the local file
 //  when its asset is trashed or leaves the album.
@@ -24,7 +24,7 @@ nonisolated enum ImmichDefaults {
   static let baseURL = "http://100.91.125.82:12283/api"
   /// Where Immich Public Proxy serves shared links (`server.externalDomain`).
   static let publicBaseURL = "https://share.tranie.org"
-  static let albumName = "Captures d'écran"
+  static let albumName = "Screenshots"
   /// Marks uploads made by Snapzy (ignored by Immich 3.4, kept for older servers).
   static let deviceID = "snapzy"
   /// Login-keychain item that holds the dedicated "snapzy-share" API key.
@@ -80,7 +80,7 @@ nonisolated struct ImmichObjectKey: Equatable {
 
 // MARK: - Album Id Cache
 
-/// Remembers the id of the "Captures d'écran" album so each upload skips the lookup.
+/// Remembers the id of the "Screenshots" album so each upload skips the lookup.
 struct ImmichAlbumIDCache {
   let load: () -> String?
   let save: (String?) -> Void

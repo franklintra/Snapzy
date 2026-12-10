@@ -11,11 +11,11 @@ import XCTest
 final class SnapzyDeepLinkHandlerTests: XCTestCase {
 
   func testShareRouteTakesPercentEncodedAbsolutePaths() throws {
-    let url = try XCTUnwrap(URL(string: "snapzy://share?path=%2FUsers%2Fme%2FPictures%2FCaptures%20d%27%C3%A9cran%2Fa.png&path=file:///tmp/b.mov"))
+    let url = try XCTUnwrap(URL(string: "snapzy://share?path=%2FUsers%2Fme%2FPictures%2FScreenshots%2Fcaf%C3%A9%20a.png&path=file:///tmp/b.mov"))
     XCTAssertEqual(
       SnapzyDeepLinkAction(url: url),
       .share([
-        URL(fileURLWithPath: "/Users/me/Pictures/Captures d'écran/a.png"),
+        URL(fileURLWithPath: "/Users/me/Pictures/Screenshots/café a.png"),
         URL(fileURLWithPath: "/tmp/b.mov"),
       ])
     )

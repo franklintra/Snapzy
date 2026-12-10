@@ -100,7 +100,7 @@ ShareX-style uploader to any HTTP endpoint (issue #600). Code in `Snapzy/Service
 The fork shares to a self-hosted Immich server, CleanShot Cloud style. `ImmichCloudProvider` is the default provider: with no cloud configured, Snapzy selects it once (`cloud.immich.defaultApplied`).
 
 - Upload: `POST /api/assets` with the exact bytes of the file in the export folder, `visibility=archive`, and the SHA-1 in `x-immich-checksum`. A file outside the folder (temporary capture, rendered annotation, clipboard image) is copied in first, unchanged, so a folder sync that matches by checksum sees the same asset.
-- Album: each share goes into "Captures d'écran" (toggle `cloud.immich.addToAlbum`; id cached in `cloud.immich.albumID`).
+- Album: each share goes into "Screenshots" (toggle `cloud.immich.addToAlbum`; id cached in `cloud.immich.albumID`).
 - Link: `POST /api/shared-links` (`INDIVIDUAL`, download on, metadata off, expiry from the expire setting). The URL is `<public base>/share/<key>` (Immich Public Proxy). Each share gets its own link; a duplicate upload reuses the asset (restored from Immich's trash if needed) and adds a new link.
 - Delete: removes only the shared link. The asset stays in Immich and in the album, because the folder sync moves the local file to the Trash when its asset is trashed or leaves the album.
 - Key: Snapzy's Keychain item, else copied from the login keychain (service `snapzy-immich`, account `api-key`). A missing key gives a clear error.

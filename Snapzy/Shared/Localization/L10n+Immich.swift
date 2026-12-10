@@ -82,7 +82,7 @@ extension L10n {
     )
     static let addToAlbum = string(
       "cloud.immich.add-to-album",
-      defaultValue: "Add each share to the album “Captures d'écran”",
+      defaultValue: "Add each share to the album “Screenshots”",
       comment: "Toggle that adds Immich uploads to an album"
     )
     static let info = string(

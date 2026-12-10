@@ -3,7 +3,7 @@
 //  Snapzy
 //
 //  Every capture shared to Immich also lives in the export folder (the fork default is
-//  ~/Pictures/Captures d'écran). A folder sync matches files to Immich assets by SHA-1,
+//  ~/Pictures/Screenshots). A folder sync matches files to Immich assets by SHA-1,
 //  so the bytes uploaded must be the bytes of the file in that folder: a file that is not
 //  there yet (a temporary capture, a rendered annotation) is copied in first, unchanged.
 //

@@ -18554,13 +18554,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add each share to the album “Captures d'écran”"
+            "value": "Add each share to the album “Screenshots”"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter chaque partage à l'album « Captures d'écran »"
+            "value": "Ajouter chaque partage à l'album « Screenshots »"
           }
         }
       }

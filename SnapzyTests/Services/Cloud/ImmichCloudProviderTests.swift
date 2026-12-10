@@ -128,7 +128,7 @@ final class ImmichCloudProviderTests: XCTestCase {
       case ("POST", "/api/assets"):
         return Self.json(201, #"{"id":"\#(assetID)","status":"created"}"#)
       case ("GET", "/api/albums"):
-        return Self.json(200, #"[{"id":"x","albumName":"Other"},{"id":"\#(albumID)","albumName":"Captures d'écran"}]"#)
+        return Self.json(200, #"[{"id":"x","albumName":"Other"},{"id":"\#(albumID)","albumName":"Screenshots"}]"#)
       case ("PUT", _):
         return Self.json(200, "[]")
       case ("POST", "/api/shared-links"):
@@ -158,7 +158,7 @@ final class ImmichCloudProviderTests: XCTestCase {
       case ("GET", "/api/albums"):
         return Self.json(200, "[]")
       case ("POST", "/api/albums"):
-        return Self.json(201, #"{"id":"\#(albumID)","albumName":"Captures d'écran"}"#)
+        return Self.json(201, #"{"id":"\#(albumID)","albumName":"Screenshots"}"#)
       case ("POST", "/api/shared-links"):
         return Self.json(201, #"{"id":"\#(linkID)","key":"k"}"#)
       default:
@@ -173,7 +173,7 @@ final class ImmichCloudProviderTests: XCTestCase {
     XCTAssertEqual(cache.load(), albumID)
     let create = session.requests.first { $0.httpMethod == "POST" && $0.url?.path == "/api/albums" }
     let body = try JSONSerialization.jsonObject(with: try XCTUnwrap(create?.httpBody)) as? [String: Any]
-    XCTAssertEqual(body?["albumName"] as? String, "Captures d'écran")
+    XCTAssertEqual(body?["albumName"] as? String, "Screenshots")
     XCTAssertEqual(body?["assetIds"] as? [String], [assetID])
   }
 
@@ -337,7 +337,7 @@ final class ImmichCloudProviderTests: XCTestCase {
   // MARK: - Capture Folder
 
   func testCaptureFolder_keepsFileInFolderAndCopiesOthersByteForByte() throws {
-    let folder = tempDirectory.appendingPathComponent("Captures d'écran", isDirectory: true)
+    let folder = tempDirectory.appendingPathComponent("Screenshots", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let inside = folder.appendingPathComponent("in.png")
     try Data([1]).write(to: inside)
