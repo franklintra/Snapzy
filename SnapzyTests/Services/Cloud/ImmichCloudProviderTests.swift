@@ -15,7 +15,6 @@ final class ImmichCloudProviderTests: XCTestCase {
   private let baseURL = URL(string: "http://immich.test:2283/api")!
   private let publicURL = URL(string: "https://share.example")!
   private let assetID = "11111111-1111-4111-8111-111111111111"
-  private let otherAssetID = "22222222-2222-4222-8222-222222222222"
   private let linkID = "33333333-3333-4333-8333-333333333333"
   private let albumID = "44444444-4444-4444-8444-444444444444"
   private var tempDirectory: URL!
@@ -90,20 +89,15 @@ final class ImmichCloudProviderTests: XCTestCase {
     XCTAssertNil(link?["expiresAt"], "A permanent link sends no expiry")
   }
 
-  func testUpload_duplicateRestoresFromTrashAndReusesExistingLink() async throws {
-    let session = MockURLSession { [assetID, otherAssetID, linkID] request in
+  func testUpload_duplicateRestoresFromTrashAndCreatesNewLink() async throws {
+    let session = MockURLSession { [assetID, linkID] request in
       switch (request.httpMethod ?? "", request.url?.path ?? "") {
       case ("POST", "/api/assets"):
         return Self.json(200, #"{"id":"\#(assetID)","status":"duplicate"}"#)
       case ("POST", "/api/trash/restore/assets"):
         return Self.json(200, #"{"count":0}"#)
-      case ("GET", "/api/shared-links"):
-        return Self.json(200, """
-          [{"id":"other","key":"old","type":"INDIVIDUAL","expiresAt":null,"password":null,
-            "assets":[{"id":"\(otherAssetID)"}]},
-           {"id":"\(linkID)","key":"kept-key","type":"INDIVIDUAL","expiresAt":null,"password":null,
-            "assets":[{"id":"\(assetID)"}]}]
-          """)
+      case ("POST", "/api/shared-links"):
+        return Self.json(201, #"{"id":"\#(linkID)","key":"new-key"}"#)
       default:
         return Self.json(500, #"{"message":"unexpected"}"#)
       }
@@ -118,12 +112,12 @@ final class ImmichCloudProviderTests: XCTestCase {
       progress: { _ in }
     )
 
-    XCTAssertEqual(result.publicURL.absoluteString, "https://share.example/share/kept-key")
+    XCTAssertEqual(result.publicURL.absoluteString, "https://share.example/share/new-key")
     XCTAssertEqual(result.key, "\(assetID)/\(linkID)")
     XCTAssertEqual(session.requests.map { "\($0.httpMethod!) \($0.url!.path)" }, [
       "POST /api/assets",
       "POST /api/trash/restore/assets",
-      "GET /api/shared-links",
+      "POST /api/shared-links",
     ])
   }
 
@@ -233,39 +227,30 @@ final class ImmichCloudProviderTests: XCTestCase {
 
   // MARK: - Delete
 
-  func testDelete_removesLinkThenTrashesUnsharedAsset() async throws {
+  func testDelete_removesOnlyTheLink() async throws {
     let session = MockURLSession { request in
       switch (request.httpMethod ?? "", request.url?.path ?? "") {
       case ("DELETE", _): return Self.json(204, "")
-      case ("GET", "/api/shared-links"): return Self.json(200, "[]")
       default: return Self.json(500, "{}")
       }
     }
 
     try await makeProvider(session: session).delete(key: "\(assetID)/\(linkID)")
 
+    // Never the asset (trash) nor the album: the folder sync would trash the local file.
     XCTAssertEqual(session.requests.map { "\($0.httpMethod!) \($0.url!.path)" }, [
       "DELETE /api/shared-links/\(linkID)",
-      "GET /api/shared-links",
-      "DELETE /api/assets",
     ])
-    let body = try JSONSerialization.jsonObject(with: try XCTUnwrap(session.requests[2].httpBody)) as? [String: Any]
-    XCTAssertEqual(body?["ids"] as? [String], [assetID])
-    XCTAssertEqual(body?["force"] as? Bool, false, "The asset goes to Immich's trash")
   }
 
-  func testDelete_keepsAssetStillSharedByAnotherLink() async throws {
-    let session = MockURLSession { [assetID] request in
-      switch (request.httpMethod ?? "", request.url?.path ?? "") {
-      case ("DELETE", _): return Self.json(404, #"{"message":"Not found"}"#)
-      case ("GET", "/api/shared-links"): return Self.json(200, #"[{"id":"x","key":"y","assets":[{"id":"\#(assetID)"}]}]"#)
-      default: return Self.json(500, "{}")
-      }
+  func testDelete_toleratesAlreadyRemovedLink() async throws {
+    let session = MockURLSession { request in
+      Self.json(404, #"{"message":"Not found"}"#)
     }
 
     try await makeProvider(session: session).delete(key: "\(assetID)/\(linkID)")
 
-    XCTAssertFalse(session.requests.contains { $0.url?.path == "/api/assets" })
+    XCTAssertEqual(session.requests.count, 1)
   }
 
   // MARK: - Helpers Under Test
@@ -284,23 +269,6 @@ final class ImmichCloudProviderTests: XCTestCase {
     XCTAssertEqual(ImmichDefaults.resolvedBaseURL("ftp://x").absoluteString, ImmichDefaults.baseURL)
     XCTAssertEqual(ImmichDefaults.resolvedBaseURL("https://photos.example/api/").absoluteString, "https://photos.example/api")
     XCTAssertEqual(ImmichDefaults.resolvedPublicBaseURL("https://s.example//").absoluteString, "https://s.example")
-  }
-
-  func testReusableLinkMatchesExpirySetting() throws {
-    let now = Date(timeIntervalSince1970: 1_800_000_000)
-    let future = ImmichCloudProvider.iso8601(now.addingTimeInterval(86_400 * 5))
-    let past = ImmichCloudProvider.iso8601(now.addingTimeInterval(-60))
-    let data = Data("""
-      [{"id":"p","key":"permanent","type":"INDIVIDUAL","expiresAt":null,"password":null,"assets":[{"id":"\(assetID)"}]},
-       {"id":"f","key":"future","type":"INDIVIDUAL","expiresAt":"\(future)","password":null,"assets":[{"id":"\(assetID)"}]},
-       {"id":"x","key":"expired","type":"INDIVIDUAL","expiresAt":"\(past)","password":null,"assets":[{"id":"\(otherAssetID)"}]},
-       {"id":"m","key":"multi","type":"INDIVIDUAL","expiresAt":null,"password":null,"assets":[{"id":"\(otherAssetID)"},{"id":"\(assetID)"}]}]
-      """.utf8)
-
-    XCTAssertEqual(ImmichCloudProvider.reusableLink(in: data, assetID: assetID, expireTime: .permanent, now: now)?.key, "permanent")
-    XCTAssertEqual(ImmichCloudProvider.reusableLink(in: data, assetID: assetID, expireTime: .day7, now: now)?.key, "future")
-    XCTAssertNil(ImmichCloudProvider.reusableLink(in: data, assetID: otherAssetID, expireTime: .day7, now: now))
-    XCTAssertNil(ImmichCloudProvider.reusableLink(in: data, assetID: otherAssetID, expireTime: .permanent, now: now))
   }
 
   func testRetryPolicyBacksOffAndClassifiesErrors() {

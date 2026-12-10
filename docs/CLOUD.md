@@ -101,8 +101,8 @@ The fork shares to a self-hosted Immich server, CleanShot Cloud style. `ImmichCl
 
 - Upload: `POST /api/assets` with the exact bytes of the file in the export folder, `visibility=archive`, and the SHA-1 in `x-immich-checksum`. A file outside the folder (temporary capture, rendered annotation, clipboard image) is copied in first, unchanged, so a folder sync that matches by checksum sees the same asset.
 - Album: each share goes into "Captures d'écran" (toggle `cloud.immich.addToAlbum`; id cached in `cloud.immich.albumID`).
-- Link: `POST /api/shared-links` (`INDIVIDUAL`, download on, metadata off, expiry from the expire setting). The URL is `<public base>/share/<key>` (Immich Public Proxy). A duplicate upload reuses a live link to the same asset.
-- Delete: removes the link, then moves the asset to Immich's trash (`force: false`) unless another link still shares it.
+- Link: `POST /api/shared-links` (`INDIVIDUAL`, download on, metadata off, expiry from the expire setting). The URL is `<public base>/share/<key>` (Immich Public Proxy). Each share gets its own link; a duplicate upload reuses the asset (restored from Immich's trash if needed) and adds a new link.
+- Delete: removes only the shared link. The asset stays in Immich and in the album, because the folder sync moves the local file to the Trash when its asset is trashed or leaves the album.
 - Key: Snapzy's Keychain item, else copied from the login keychain (service `snapzy-immich`, account `api-key`). A missing key gives a clear error.
 - Offline: an unreachable server parks the share in `ImmichUploadQueue` (`~/Library/Application Support/Snapzy/immich-upload-queue.json`). It retries on network change (NWPathMonitor) and with backoff (15 s doubling to 15 min), then copies the link and notifies "Lien copié". The Cloud Uploads window lists queued items.
 - Other entry points: History (hover button, context menu, toolbar and ⌘⇧C for the selection, links one per line), ⌘V in History and the menu bar item "Share Clipboard", and `snapzy://share?path=<percent-encoded absolute path>` (repeatable, images, GIFs and videos only).

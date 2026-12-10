@@ -18673,13 +18673,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captures are uploaded archived, so they stay out of the photo timeline. Deleting a share removes its link and moves the capture to Immich's trash. Shares wait in a queue while the server is unreachable."
+            "value": "Captures are uploaded archived, so they stay out of the photo timeline. Deleting a share removes only its link; the capture stays in Immich and in the album. Shares wait in a queue while the server is unreachable."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les captures sont envoyées archivées et restent hors de la chronologie des photos. Supprimer un partage retire son lien et met la capture dans la corbeille d'Immich. Les partages attendent dans une file tant que le serveur est injoignable."
+            "value": "Les captures sont envoyées archivées et restent hors de la chronologie des photos. Supprimer un partage retire seulement son lien ; la capture reste dans Immich et dans l'album. Les partages attendent dans une file tant que le serveur est injoignable."
           }
         }
       }

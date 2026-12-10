@@ -87,7 +87,7 @@ extension L10n {
     )
     static let info = string(
       "cloud.immich.info",
-      defaultValue: "Captures are uploaded archived, so they stay out of the photo timeline. Deleting a share removes its link and moves the capture to Immich's trash. Shares wait in a queue while the server is unreachable.",
+      defaultValue: "Captures are uploaded archived, so they stay out of the photo timeline. Deleting a share removes only its link; the capture stays in Immich and in the album. Shares wait in a queue while the server is unreachable.",
       comment: "Note about how Immich uploads behave"
     )
     static let expirationInfo = string(

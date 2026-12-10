@@ -5,8 +5,9 @@
 //  A self-hosted Immich server as a share target, CleanShot Cloud style: upload the
 //  capture's exact bytes (archived, so it stays out of the photo timeline), put it in the
 //  "Captures d'écran" album, create a public shared link, and build the Immich Public
-//  Proxy URL `<public base>/share/<key>`. Deleting removes the link, then moves the asset
-//  to Immich's trash.
+//  Proxy URL `<public base>/share/<key>`. Deleting a share removes only its link: the
+//  asset stays in Immich and in the album, because the folder sync trashes the local file
+//  when its asset is trashed or leaves the album.
 //
 
 import CryptoKit
@@ -142,7 +143,7 @@ final class ImmichCloudProvider: CloudProvider {
   // MARK: CloudProvider
 
   /// Immich keeps one asset per checksum, so `existingKey` is ignored: an unchanged file
-  /// comes back as a duplicate of the same asset and gets a new link.
+  /// comes back as a duplicate of the same asset and gets a new link of its own.
   func upload(
     fileURL: URL,
     contentType: String,
@@ -182,22 +183,16 @@ final class ImmichCloudProvider: CloudProvider {
     let asset = try Self.parseUploadResponse(data: data, response: response)
 
     if asset.status == .duplicate {
-      // A capture deleted from Snapzy sits in Immich's trash; a link to it would not open.
+      // An asset trashed in Immich gives a link that does not open; sharing it again
+      // means the capture is wanted, so bring it back.
       await restoreFromTrash(assetID: asset.id)
     }
     if addToAlbum {
       await addToCapturesAlbum(assetID: asset.id)
     }
 
-    // A file shared before keeps its link: Immich found the same checksum.
-    var link: SharedLink?
-    if asset.status == .duplicate {
-      link = await existingLink(assetID: asset.id, expireTime: expireTime)
-    }
-    if link == nil {
-      link = try await createSharedLink(assetID: asset.id, expireTime: expireTime)
-    }
-    guard let link else { throw CloudError.invalidResponse }
+    // Each share gets its own link, so deleting one share never breaks another.
+    let link = try await createSharedLink(assetID: asset.id, expireTime: expireTime)
     progress(1)
     logger.info("Immich share created (\(asset.status.rawValue, privacy: .public))")
 
@@ -215,8 +210,9 @@ final class ImmichCloudProvider: CloudProvider {
     publicBaseURL
   }
 
-  /// Removes the shared link, then moves the asset to Immich's trash unless another
-  /// link still shares it (a re-share of an unchanged file reuses the same asset).
+  /// Removes the shared link only. The asset stays in Immich and in the album: the folder
+  /// sync trashes the local capture when its asset is trashed or leaves the album, and
+  /// deleting the capture itself is a separate History action.
   func delete(key: String) async throws {
     try requireAPIKey()
     guard let objectKey = ImmichObjectKey(rawValue: key) else {
@@ -229,27 +225,6 @@ final class ImmichCloudProvider: CloudProvider {
     )
     if (linkResponse as? HTTPURLResponse)?.statusCode != 404 {
       try Self.checkStatus(data: linkData, response: linkResponse)
-    }
-
-    let (listData, listResponse) = try await perform(
-      Self.makeRequest(baseURL: baseURL, path: "shared-links", method: "GET", apiKey: apiKey)
-    )
-    try Self.checkStatus(data: listData, response: listResponse)
-    if Self.sharedLinks(in: listData, containAsset: objectKey.assetID) {
-      logger.info("Immich asset kept; another shared link still uses it")
-      return
-    }
-
-    let deleteRequest = try Self.makeJSONRequest(
-      baseURL: baseURL,
-      path: "assets",
-      method: "DELETE",
-      apiKey: apiKey,
-      body: AssetBulkDeleteBody(ids: [objectKey.assetID], force: false)
-    )
-    let (data, response) = try await perform(deleteRequest)
-    if (response as? HTTPURLResponse)?.statusCode != 404 {
-      try Self.checkStatus(data: data, response: response)
     }
   }
 
@@ -285,20 +260,6 @@ final class ImmichCloudProvider: CloudProvider {
     )
     let (data, response) = try await perform(request)
     return try Self.parseSharedLinkResponse(data: data, response: response)
-  }
-
-  /// A live single-asset link for `assetID` whose expiry matches the setting, if any.
-  private func existingLink(assetID: String, expireTime: CloudExpireTime) async -> SharedLink? {
-    do {
-      let (data, response) = try await perform(
-        Self.makeRequest(baseURL: baseURL, path: "shared-links", method: "GET", apiKey: apiKey)
-      )
-      try Self.checkStatus(data: data, response: response)
-      return Self.reusableLink(in: data, assetID: assetID, expireTime: expireTime, now: Date())
-    } catch {
-      logger.error("Immich link lookup failed: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
   }
 
   private func restoreFromTrash(assetID: String) async {
@@ -424,11 +385,6 @@ final class ImmichCloudProvider: CloudProvider {
 extension ImmichCloudProvider {
   struct BulkIDsBody: Encodable, Equatable {
     let ids: [String]
-  }
-
-  struct AssetBulkDeleteBody: Encodable, Equatable {
-    let ids: [String]
-    let force: Bool
   }
 
   struct CreateAlbumBody: Encodable, Equatable {
@@ -591,21 +547,6 @@ extension ImmichCloudProvider {
     let albumName: String?
   }
 
-  private struct SharedLinkAssets: Decodable {
-    struct Asset: Decodable { let id: String }
-    let assets: [Asset]?
-  }
-
-  private struct SharedLinkSummary: Decodable {
-    struct Asset: Decodable { let id: String }
-    let id: String
-    let key: String
-    let type: String?
-    let expiresAt: String?
-    let password: String?
-    let assets: [Asset]?
-  }
-
   /// Immich errors: `{"message": "..." | ["..."], "statusCode": 400}`.
   private struct ErrorBody: Decodable {
     let message: String?
@@ -658,35 +599,11 @@ extension ImmichCloudProvider {
     return link
   }
 
-  /// Picks an existing link to reuse: one asset only, no password, not expired, and
-  /// permanent exactly when the setting is permanent.
-  static func reusableLink(in data: Data, assetID: String, expireTime: CloudExpireTime, now: Date) -> SharedLink? {
-    guard let links = try? JSONDecoder().decode([SharedLinkSummary].self, from: data) else { return nil }
-    let parser = ISO8601DateFormatter()
-    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return links.first { link in
-      guard link.type == nil || link.type == "INDIVIDUAL",
-        link.password == nil || link.password?.isEmpty == true,
-        let assets = link.assets, assets.count == 1, assets[0].id == assetID
-      else { return false }
-      guard let expiry = link.expiresAt else { return expireTime.isPermanent }
-      guard !expireTime.isPermanent, let date = parser.date(from: expiry) else { return false }
-      return date > now.addingTimeInterval(3600)
-    }.map { SharedLink(id: $0.id, key: $0.key) }
-  }
-
   static func albumID(named name: String, in data: Data) -> String? {
     guard let albums = try? JSONDecoder().decode([AlbumSummary].self, from: data) else { return nil }
     return albums.first { $0.albumName == name }?.id
   }
 
-  static func sharedLinks(in data: Data, containAsset assetID: String) -> Bool {
-    guard let links = try? JSONDecoder().decode([SharedLinkAssets].self, from: data) else {
-      // Unknown shape: keep the asset rather than risk deleting one still shared.
-      return true
-    }
-    return links.contains { link in link.assets?.contains { $0.id == assetID } ?? false }
-  }
 }
 
 // MARK: - Upload Plumbing
