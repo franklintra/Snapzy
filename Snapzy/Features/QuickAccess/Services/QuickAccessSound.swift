@@ -48,6 +48,8 @@ enum QuickAccessSound {
     defaults: UserDefaults = .standard
   ) -> Bool {
     guard !reduceMotion else { return false }
+    // Fork: CleanShot X copies silently; only the capture keeps a sound.
+    if self == .copy { return false }
     let soundsEnabled = defaults.object(forKey: PreferencesKeys.playSounds) as? Bool ?? true
     guard soundsEnabled else { return false }
 
