@@ -150,6 +150,10 @@ final class QuickAccessPanelController {
           itemCount: self?.visibleItemCount ?? 0,
           scale: self?.overlayScale ?? 1
         )
+        // Fork: while the panel fades and slides in, moves can go to the window
+        // behind, and the card only learns about hover on the next move. If the
+        // pointer already rests on the card, show its buttons now.
+        panel.resyncHoverAtPointer()
       }
     )
   }
@@ -258,6 +262,10 @@ final class QuickAccessPanelController {
   /// runloop can get the global event tap silently disabled by the system).
   func reinstallMouseMonitors() {
     panel?.reinstallMouseMonitors()
+  }
+
+  func resyncHoverAtPointer() {
+    panel?.resyncHoverAtPointer()
   }
 
   /// Check if panel is currently visible

@@ -1055,9 +1055,22 @@ final class QuickAccessManager: ObservableObject {
 
   /// Single writer for hover state. Card action shortcuts shadow the frontmost
   /// app's keyboard while registered, so hover-exit must always reach here.
+  private var firstHoverLoggedItemIDs: Set<UUID> = []
+
   func setHoveredItem(id: UUID, hovering: Bool) {
     if hovering {
-      guard items.contains(where: { $0.id == id }) else { return }
+      guard let item = items.first(where: { $0.id == id }) else { return }
+      // Fork: measure how long a fresh card takes to see hover (lag report 2026-12-11).
+      if !firstHoverLoggedItemIDs.contains(id) {
+        firstHoverLoggedItemIDs.insert(id)
+        if firstHoverLoggedItemIDs.count > 64 { firstHoverLoggedItemIDs = [id] }
+        DiagnosticLogger.shared.log(
+          .debug,
+          .ui,
+          "Quick access first hover",
+          context: ["msSinceCapture": String(format: "%.0f", Date().timeIntervalSince(item.capturedAt) * 1000)]
+        )
+      }
       hoveredItemID = id
     } else {
       guard hoveredItemID == id else { return }
@@ -1377,6 +1390,11 @@ final class QuickAccessManager: ObservableObject {
       return
     }
     panelController.moveToActiveScreenIfNeeded()
+    // Fork: a card added to a visible panel springs in under a pointer that may not
+    // move again; check hover once the insert animation has settled.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+      self?.panelController.resyncHoverAtPointer()
+    }
   }
 
   private func hidePanel() {
