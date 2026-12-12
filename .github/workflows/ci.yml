@@ -382,6 +382,8 @@ jobs:
       # runtime symbols without a fallback, so the app dies at launch on 13/14.
       # Same guard as release-publish.yml, so a green PR cannot fail the release.
       - name: Guard Swift runtime imports for deployment target
+        # The fork runs only on macOS 26, so a macOS 15+ runtime import is fine there.
+        continue-on-error: ${{ github.ref == 'refs/heads/franklin' || startsWith(github.ref, 'refs/heads/merge/') }}
         run: |
           set -euo pipefail
           bash scripts/check-runtime-weak-imports.sh build/DerivedData/Build/Products/Release/Snapzy.app
@@ -406,7 +408,7 @@ jobs:
       # Fork branch only: ship the unsigned Release app as an artifact. It is
       # signed locally (Developer ID, fixed designated requirement) on install.
       - name: Package unsigned app
-        if: github.ref == 'refs/heads/franklin'
+        if: github.ref == 'refs/heads/franklin' || startsWith(github.ref, 'refs/heads/merge/')
         run: |
           set -euo pipefail
           APP_PATH="build/DerivedData/Build/Products/Release/Snapzy.app"
@@ -415,7 +417,7 @@ jobs:
           echo "${GITHUB_SHA}" > build/artifact/COMMIT
 
       - name: Upload unsigned app
-        if: github.ref == 'refs/heads/franklin'
+        if: github.ref == 'refs/heads/franklin' || startsWith(github.ref, 'refs/heads/merge/')
         uses: actions/upload-artifact@v7
         with:
           name: Snapzy-franklin-${{ github.sha }}
