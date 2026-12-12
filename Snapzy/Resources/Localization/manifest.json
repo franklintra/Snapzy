@@ -42,6 +42,7 @@
         "cloud-transfer.",
         "cloud-usage.",
         "cloud.custom-uploader.",
+        "cloud.immich.",
         "preferences-cloud-history."
       ]
     },
