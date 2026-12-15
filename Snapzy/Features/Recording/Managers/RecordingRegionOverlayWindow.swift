@@ -117,6 +117,11 @@ final class RecordingRegionOverlayWindow: NSPanel {
   }
 
   func updateHighlightRect(_ rect: CGRect) {
+    guard overlayView.needsDecorations else {
+      overlayView.highlightRect = rect
+      overlayView.refreshOverlay()
+      return
+    }
     let oldLocalRect = overlayView.localHighlightRect()
     overlayView.highlightRect = rect
     let newLocalRect = overlayView.localHighlightRect()
@@ -212,6 +217,9 @@ final class RecordingRegionOverlayView: NSView {
       refreshOverlay()
     }
   }
+  var needsDecorations: Bool {
+    isNewSelecting || hasVisibleHighlightDecorations
+  }
 
   let chromeView: RecordingRegionOverlayChromeView
   private let decorationView: RecordingRegionOverlayDecorationView
@@ -237,6 +245,9 @@ final class RecordingRegionOverlayView: NSView {
   // mouse events stop once the pointer exits this window's frame.
   private var crossDisplayLocalMonitor: Any?
   private var crossDisplayGlobalMonitor: Any?
+  /// Cached unified desktop frame for the active drag/resize gesture so we avoid querying
+  /// `NSScreen.screens` on every mouseDragged event (120–240+ Hz).
+  private var cachedDragDesktopFrame: CGRect = .null
 
   // Constants
   private let handleHitSize: CGFloat = 10.0
@@ -251,6 +262,7 @@ final class RecordingRegionOverlayView: NSView {
     self.decorationView = RecordingRegionOverlayDecorationView(frame: subviewFrame)
     super.init(frame: frame)
     wantsLayer = true
+    layerContentsRedrawPolicy = .never
     addSubview(chromeView)
     addSubview(decorationView)
     decorationView.drawHandler = { [unowned self] dirtyRect in
@@ -287,6 +299,7 @@ final class RecordingRegionOverlayView: NSView {
       NSCursor.arrow.set()
       return
     }
+    guard !isDragging, !isResizing, !isNewSelecting else { return }
     updateCursorFor(point: convert(event.locationInWindow, from: nil))
   }
 
@@ -295,10 +308,12 @@ final class RecordingRegionOverlayView: NSView {
       NSCursor.arrow.set()
       return
     }
+    guard !isDragging, !isResizing, !isNewSelecting else { return }
     updateCursorFor(point: convert(event.locationInWindow, from: nil))
   }
 
   override func mouseExited(with event: NSEvent) {
+    guard !isDragging, !isResizing, !isNewSelecting else { return }
     NSCursor.arrow.set()
   }
 
@@ -384,14 +399,24 @@ final class RecordingRegionOverlayView: NSView {
     return nil
   }
 
+  // Shared instances, so the identity check in updateCursorFor also skips a repeated set here.
+  private static let nwseResizeCursor = NSCursor(
+    image: diagonalResizeCursorImage(nwse: true),
+    hotSpot: NSPoint(x: 8, y: 8)
+  )
+  private static let neswResizeCursor = NSCursor(
+    image: diagonalResizeCursorImage(nwse: false),
+    hotSpot: NSPoint(x: 8, y: 8)
+  )
+
   private func cursorFor(handle: RecordingResizeHandle) -> NSCursor {
     switch handle {
     case .topLeft, .bottomRight:
       // NW-SE diagonal resize (↖↘)
-      return NSCursor(image: diagonalResizeCursorImage(nwse: true), hotSpot: NSPoint(x: 8, y: 8))
+      return Self.nwseResizeCursor
     case .topRight, .bottomLeft:
       // NE-SW diagonal resize (↗↙)
-      return NSCursor(image: diagonalResizeCursorImage(nwse: false), hotSpot: NSPoint(x: 8, y: 8))
+      return Self.neswResizeCursor
     case .top, .bottom:
       return NSCursor.resizeUpDown
     case .left, .right:
@@ -400,7 +425,7 @@ final class RecordingRegionOverlayView: NSView {
   }
 
   /// Generate diagonal resize cursor image (matches Annotate crop cursors)
-  private func diagonalResizeCursorImage(nwse: Bool) -> NSImage {
+  private static func diagonalResizeCursorImage(nwse: Bool) -> NSImage {
     let size = NSSize(width: 16, height: 16)
     let image = NSImage(size: size)
     image.lockFocus()
@@ -514,6 +539,10 @@ final class RecordingRegionOverlayView: NSView {
     NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
   }
 
+  private var activeDragDesktopFrame: CGRect {
+    cachedDragDesktopFrame.isNull ? Self.unifiedDesktopFrame : cachedDragDesktopFrame
+  }
+
   // MARK: - Cross-Display Event Monitors
 
   /// Install local + global event monitors so drag/resize/reselect gestures
@@ -522,6 +551,7 @@ final class RecordingRegionOverlayView: NSView {
   /// the pointer exits its window's frame; these monitors fill that gap by
   /// using `NSEvent.mouseLocation` (global screen coordinates).
   private func installCrossDisplayMonitorIfNeeded() {
+    cachedDragDesktopFrame = Self.unifiedDesktopFrame
     guard crossDisplayLocalMonitor == nil else { return }
 
     crossDisplayLocalMonitor = NSEvent.addLocalMonitorForEvents(
@@ -557,6 +587,7 @@ final class RecordingRegionOverlayView: NSView {
   }
 
   private func removeCrossDisplayMonitor() {
+    cachedDragDesktopFrame = .null
     if let monitor = crossDisplayLocalMonitor {
       NSEvent.removeMonitor(monitor)
       crossDisplayLocalMonitor = nil
@@ -576,7 +607,7 @@ final class RecordingRegionOverlayView: NSView {
 
   /// Clamp `rect` so it stays fully within the unified desktop frame.
   private func clampRectToDesktop(_ rect: CGRect) -> CGRect {
-    let desktop = Self.unifiedDesktopFrame
+    let desktop = activeDragDesktopFrame
     var origin = rect.origin
     origin.x = max(desktop.minX, min(origin.x, desktop.maxX - rect.width))
     origin.y = max(desktop.minY, min(origin.y, desktop.maxY - rect.height))
@@ -586,7 +617,7 @@ final class RecordingRegionOverlayView: NSView {
   /// Clamp resize result so edges stay within the unified desktop frame
   /// while enforcing minimum selection size.
   private func clampResizedRectToDesktop(_ rect: CGRect) -> CGRect {
-    let desktop = Self.unifiedDesktopFrame
+    let desktop = activeDragDesktopFrame
     var r = rect
     // Clamp left edge
     if r.minX < desktop.minX { r.size.width -= (desktop.minX - r.minX); r.origin.x = desktop.minX }
@@ -789,7 +820,7 @@ final class RecordingRegionOverlayView: NSView {
   func refreshOverlay(decorationDirtyRect: CGRect? = nil) {
     chromeView.apply(currentChromeState())
 
-    let needsDecorations = isNewSelecting || hasVisibleHighlightDecorations
+    let needsDecorations = self.needsDecorations
     let wasHidden = decorationView.isHidden
     decorationView.isHidden = !needsDecorations
     guard needsDecorations else { return }
