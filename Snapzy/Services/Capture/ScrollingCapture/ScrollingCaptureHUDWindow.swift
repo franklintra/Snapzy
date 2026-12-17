@@ -10,9 +10,17 @@ import Combine
 import SwiftUI
 
 final class ScrollingCaptureHUDWindow: NSPanel {
+  /// Explicit nonisolated deinit avoids back-deployed main-actor executor abort on macOS 13–15 (#668).
+  nonisolated deinit {}
+
   private var anchorRect: CGRect
-  private var modelObservation: AnyCancellable?
-  private var isRefreshScheduled = false
+  private weak var model: ScrollingCaptureSessionModel?
+  private var layoutObservation: AnyCancellable?
+  private var lastMeasuredPhase: ScrollingCapturePhase?
+  private var cachedSize: CGSize = .zero
+  private lazy var layoutCoalescer = ScrollingCaptureDisplayUpdateCoalescer { [weak self] in
+    self?.refreshContentSize()
+  }
 
   init(
     anchorRect: CGRect,
@@ -23,6 +31,7 @@ final class ScrollingCaptureHUDWindow: NSPanel {
     onToggleAutoScroll: @escaping () -> Void
   ) {
     self.anchorRect = anchorRect
+    self.model = model
 
     super.init(
       contentRect: .zero,
@@ -38,6 +47,7 @@ final class ScrollingCaptureHUDWindow: NSPanel {
     CaptureChromeWindowRegistry.configure(self, role: .captureOverlay)
     hasShadow = true
     hidesOnDeactivate = false
+    isReleasedWhenClosed = false
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
     appearance = ThemeManager.shared.nsAppearance
     contentView = NSHostingView(rootView: ScrollingCaptureHUDView(
@@ -48,36 +58,70 @@ final class ScrollingCaptureHUDWindow: NSPanel {
       onToggleAutoScroll: onToggleAutoScroll
     ))
 
-    // Fork: the model publishes many times a second while a capture scrolls, and each
-    // refresh ran a full layout plus a window setFrame (~80 ms of main thread per
-    // second in a trace). Coalesce to one refresh per main-queue turn.
-    modelObservation = model.objectWillChange.sink { [weak self] _ in
-      guard let self, !self.isRefreshScheduled else { return }
-      self.isRefreshScheduled = true
-      DispatchQueue.main.async { [weak self] in
-        guard let self else { return }
-        self.isRefreshScheduled = false
-        self.refreshContentSize()
+    // Fork: only these three change the HUD layout (buttons, tips card, Auto Scroll label), so
+    // the many other model updates of a running capture never measure or move the window.
+    layoutObservation = Publishers.CombineLatest3(
+      model.$phase.map { $0 == .ready },
+      model.$showsTips,
+      model.$isAutoScrolling
+    )
+      .removeDuplicates { $0 == $1 }
+      .dropFirst()
+      .sink { [weak self] _ in
+        DispatchQueue.main.async {
+          guard let self else { return }
+          self.lastMeasuredPhase = nil
+          self.layoutCoalescer.schedule(from: self.contentView)
+        }
       }
-    }
 
     refreshContentSize()
   }
 
+  override func orderOut(_ sender: Any?) {
+    layoutCoalescer.invalidate()
+    super.orderOut(sender)
+  }
+
+  override func close() {
+    layoutCoalescer.invalidate()
+    layoutObservation?.cancel()
+    layoutObservation = nil
+    super.close()
+    // Panels that were on screen have been seen to outlive `close()`. Drop the content so the
+    // model and its preview images go regardless; deferred because the HUD closes from its own button.
+    DispatchQueue.main.async { self.contentView = nil }
+  }
+
   func updateAnchorRect(_ rect: CGRect) {
+    guard anchorRect != rect else { return }
     anchorRect = rect
-    refreshContentSize()
+    layoutCoalescer.schedule(from: contentView)
   }
 
   func refreshContentSize() {
     guard let contentView else { return }
 
-    contentView.layoutSubtreeIfNeeded()
-    let size = Self.resolvedContentSize(for: contentView.fittingSize)
-    if frame.size != size {
-      setContentSize(size)
+    let currentPhase = model?.phase
+    let size: CGSize
+    if lastMeasuredPhase == currentPhase, cachedSize.width > 0, cachedSize.height > 0 {
+      size = cachedSize
+    } else {
+      let interval = ScrollingCaptureSignpost.begin(
+        "Layout HUD",
+        session: model?.sessionID ?? 0,
+        revision: model?.previewRevision ?? model?.acceptedFrameCount ?? 0
+      )
+      defer { ScrollingCaptureSignpost.end(interval) }
+      contentView.layoutSubtreeIfNeeded()
+      size = Self.resolvedContentSize(for: contentView.fittingSize)
+      cachedSize = size
+      lastMeasuredPhase = currentPhase
     }
-    position(near: anchorRect, size: size)
+
+    let targetFrame = resolvedFrame(near: anchorRect, size: size)
+    guard frame != targetFrame else { return }
+    setFrame(targetFrame, display: false)
   }
 
   nonisolated static func resolvedContentSize(for fittingSize: CGSize) -> CGSize {
@@ -87,17 +131,15 @@ final class ScrollingCaptureHUDWindow: NSPanel {
     )
   }
 
-  private func position(near rect: CGRect, size: CGSize) {
+  private func resolvedFrame(near rect: CGRect, size: CGSize) -> CGRect {
     guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) ?? NSScreen.main else {
-      return
+      return CGRect(origin: frame.origin, size: size)
     }
 
     let visible = screen.visibleFrame
     let x = min(max(visible.minX + 12, rect.midX - size.width / 2), visible.maxX - size.width - 12)
     let y = min(visible.maxY - size.height - 12, rect.maxY + 16)
-    let target = CGRect(x: x, y: y, width: size.width, height: size.height)
-    guard frame != target else { return }
-    setFrame(target, display: false)
+    return CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
   }
 
   override var canBecomeKey: Bool { false }
