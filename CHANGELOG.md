@@ -4,6 +4,56 @@ All notable changes to Snapzy will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.3.4] - 2026-12-16
+
+### Bug Fixes
+- prevent crash on multi-channel audio metering and skip audio in GIF mode (#919) (#920) (a3e5571e)
+
+### Chore
+- ci: Set GH_REPO so the stable release auto-dispatch can run (#907) (#908) (7f8b5880)
+
+### Contributors
+- @duongductrong
+
+## [2.3.3] - 2026-12-15
+
+### Bug Fixes
+- Stop the idle config.toml sync loop that slowed the whole app (#867) (#904) (#905) (0b59ea83)
+
+### Chore
+- ci: switch to trunk-based release workflow with stable maintenance branches (#886) (#887) (6b0504ab)
+
+### Contributors
+- @duongductrong
+
+## [2.3.2] - 2026-12-13
+
+### Bug Fixes
+- improve Traditional Chinese localization (#866) (bb776ee4)
+- harden changelog deduplication across rebase, merge, and backports (#881) (2d64ba88)
+
+### Chore
+- ci: parallelize arm64 and x86_64 release and CI builds (#878) (#880) (feb88763)
+- ci: add build timing summary, skip duplicate release CI, and harden publish (#875) (8141e6be)
+
+### Contributors
+- @duongductrong
+- @jay900604
+
+## [2.3.1] - 2026-12-13
+
+### Bug Fixes
+- Eliminate v2.3 annotate editor drag and auto-expand lag (#867) (#869) (63ac7e5a)
+
+### Chore
+- ci: add deterministic SemVer build numbers and auto-backport to beta (cd23737e)
+- docs: explain branch selection for contributions and stable and beta releases (dee09238)
+- ci: raise macOS release build timeouts (80e7fa4c)
+
+### Contributors
+- @duongductrong
+- @github-actions[bot]
+
 ## [2.3.0] - 2026-12-11
 
 ### Features

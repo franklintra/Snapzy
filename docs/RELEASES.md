@@ -1,5 +1,7 @@
 # Snapzy Release Workflow
 
+Maintainers can jump to the [release branches and workflows](#branch-model). Contributors can use the [PR branch guide](../CONTRIBUTING.md#choose-a-branch).
+
 ## Prerequisites
 
 1. EdDSA private key for Sparkle (`SPARKLE_PRIVATE_KEY` secret)
@@ -11,14 +13,28 @@
 | Self-signed cert | `SELF_SIGNED_CERT_P12`, `SELF_SIGNED_CERT_PASSWORD` | No |
 | Ad-hoc | `ALLOW_ADHOC_RELEASE=true` (repo variable) | No |
 
-## CI Signing Architecture
+## CI Build & Signing Architecture
 
-The release workflow uses manual `codesign` for all signing strategies. The binary is extracted from the Xcode archive via `ditto` and signed component-by-component (inside-out for Sparkle framework).
+`Release Publish` runs as a three-stage pipeline on standard GitHub-hosted runners (`ubuntu-latest` and `macos-15`):
+
+```
+resolve (ubuntu-latest)
+   ├── build [arm64]  (macos-15) ─┐
+   └── build [x86_64] (macos-15) ─┴─▶ package-and-publish (macos-15)
+```
+
+1. **`resolve`**: validates the merged `release/v*` PR, channel/branch pairing, and build number against `origin/master:appcast.xml` via [`validate-build-number.sh`](../scripts/validate-build-number.sh) before allocating macOS runners.
+2. **`build` (`arm64` ∥ `x86_64`)**: archives each architecture in parallel (`ARCHS=<arch> ONLY_ACTIVE_ARCH=NO`), checks architecture and [`check-runtime-weak-imports.sh`](../scripts/check-runtime-weak-imports.sh) (`#725`), logs Xcode timing and swap telemetry via [`summarize-xcode-build-timing.sh`](../scripts/summarize-xcode-build-timing.sh), and uploads a SHA-256 verified slice tarball (retained for 1 day for fast `Re-run failed jobs` recovery). The `arm64` slice also bundles the resolved Sparkle `sign_update` tool.
+3. **`package-and-publish`**: verifies slice manifests and SHA-256 digests, merges both slices into a Universal `Snapzy.app` and Universal `dSYMs` via [`merge-universal-archive.sh`](../scripts/merge-universal-archive.sh) (enforcing directory/symlink/resource parity, `lipo -create` on all single-arch Mach-O binaries, and per-architecture `dwarfdump --uuid` parity against dSYMs), runs `#725` + native CLI smoke checks, signs, creates and notarizes the DMG, verifies the final mounted DMG, signs the DMG with Sparkle EdDSA **before** creating the GitHub Release, updates `appcast.xml` idempotently via [`update-appcast.sh`](../scripts/update-appcast.sh), commits release metadata, and uploads a `release-receipt` artifact.
+
+The release workflow uses manual `codesign` for all signing strategies. The merged Universal bundle is signed component-by-component (inside-out for Sparkle framework, then `Contents/Helpers/snapzy`, then `Snapzy.app`).
 
 - **Developer ID builds** use `--timestamp` (secure timestamp from Apple) and hardened runtime (`-o runtime`) — both required for notarization.
 - **Self-signed and ad-hoc builds** use `--timestamp=none` (no Apple server access needed) but still enable hardened runtime.
 
 ## Release Steps
+
+This section covers manual packaging and upload. For automated releases, follow the [branch model](#branch-model).
 
 ### 1. Build & Archive
 
@@ -52,6 +68,8 @@ EOF
 ```
 
 ### 3. Generate Appcast
+
+Preserve the existing stable and beta entries when updating the shared feed. Verify that every beta item has a `beta` channel tag before publishing.
 
 ```bash
 # Locate Sparkle tools
@@ -97,50 +115,76 @@ The channel preference is stored in `updates.channel` (UserDefaults) and exporte
 
 ### Branch Model
 
-- `master` is the primary production and release branch, and the canonical source for `appcast.xml`. The Sparkle feed URL is served from `master` for both stable users and users who opt into beta updates.
-- Both stable releases and beta releases can be released directly from `master`.
-- `beta` is also supported as a pre-release integration branch if needed.
+| Branch | What lands here | Release Prepare channel | Generated PR base |
+| --- | --- | --- | --- |
+| `beta` | Features, refactors, and fixes for the next release | `beta` | `beta` |
+| `master` | Stable patches and tested changes promoted from `beta` | `stable` | `master` |
+
+The workflows still accept beta releases from `master`. Follow the table above and check both the selected branch and the channel before dispatching Release Prepare.
+
+Release Prepare creates a temporary `release/vX.Y.Z` or `release/vX.Y.Z-beta.N` branch. Merging its PR triggers Release Publish. Merging a feature, a fix, or a promotion PR alone does not publish a release.
+
+Both channels read [`master/appcast.xml`](https://raw.githubusercontent.com/duongductrong/Snapzy/master/appcast.xml). Publishing a beta mirrors the updated feed to `master` while the application changes stay on `beta`.
 
 ### Versioning Scheme
 
 | Release | Marketing version | Git tag | Build number (`sparkle:version`) |
 |---------|------------------|---------|-------------------------------|
-| Stable | `1.29.0` | `v1.29.0` | global counter +1 |
-| Beta | `1.29.0-beta.1`, `-beta.2`, … | `v1.29.0-beta.N` | global counter +1 (same counter) |
+| Stable (`>= 2.4.0`) | `2.4.0`, `2.4.1`, … | `v2.4.0`, `v2.4.1` | `MAJOR * 10_000_000 + MINOR * 100_000 + PATCH * 1_000 + 999` (e.g. `20400999`, `20401999`) |
+| Beta (`>= 2.4.0`) | `2.4.0-beta.2`, … | `v2.4.0-beta.N` | `MAJOR * 10_000_000 + MINOR * 100_000 + PATCH * 1_000 + N` (e.g. `20400002`, `20500001`) |
+| Legacy `2.3.x` bridge | `2.3.1`, `2.3.2`, … | `v2.3.1`, `v2.3.2` | `255.<PATCH>` for stable (`255.1`), `255.<PATCH-1>.<N>` for beta (`255.0.1`) |
 
-Sparkle compares the numeric build number only — the `-beta.N` suffix is cosmetic. The single monotonic counter guarantees a promoted stable always outranks its betas.
+[`bump-version.sh`](../scripts/bump-version.sh) computes `CURRENT_PROJECT_VERSION` deterministically from the target semantic version (bounds: `MINOR <= 99`, `PATCH <= 99`, `1 <= N <= 998`). Because build numbers depend only on the target version rather than an independent per-branch counter, `master` and `beta` can ship in parallel without ever colliding or inverting Sparkle's update order:
+
+- Stable patches for an older line always rank below any active beta of the next line (`20401999 < 20500001`; and for legacy `2.3.x`, `255 < 255.1 < 256`), so beta users are never downgraded.
+- Promoting a beta line to stable always ranks above every beta of that line (`20400002 < 20400999`), so beta users converge smoothly onto the promoted stable build.
+- [`validate-build-number.sh`](../scripts/validate-build-number.sh) runs in both `Release Prepare` and `Release Publish` (and inside `update-appcast.sh`) against the live `master` `appcast.xml`, failing fast if any duplicate build number or SemVer/Sparkle ordering inversion is detected.
+
+### Patching Stable
+
+1. Merge a focused fix into `master` (squash merge or merge commit). Check that the diff excludes unreleased beta features.
+2. `.github/workflows/backport-to-beta.yml` automatically cherry-picks non-release PRs merged into `master` onto a `backport/pr-<N>-to-beta` PR targeting `beta`, preserving `beta`'s `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` without rebasing or force-pushing `beta`:
+   - Add label `skip-backport` on a `master`-only PR to skip auto-backport.
+   - Add label `release:beta` on urgent hotfix PRs if merging the backport PR into `beta` should automatically dispatch **Release Prepare (`patch`, `beta`)**. Otherwise the fix rides along in the next scheduled beta build without extra macOS CI time.
+   - If the cherry-pick hits conflicts, the workflow comments on the source PR with the conflicting files and exact commands to resolve manually.
+3. Run **Actions → Release Prepare** on `master` with `stable` and `patch`. The workflow derives the deterministic build number and validates it against `appcast.xml` before opening the release PR.
+4. Wait for Release Publish to finish. Verify the stable appcast entry, Homebrew cask, and README install URL.
+5. When `beta` is later promoted to `master`, `generate-changelog.sh` automatically skips backported commits already shipped in the previous stable tag so they are not duplicated in the promoted release notes.
 
 ### Releasing a Beta
 
-Either:
+Choose one way to start Release Prepare on `beta`.
 
-- **Actions → Release Prepare** on `master` (or `beta`) → run with `channel = beta` and a bump type (`patch`/`minor`/`major`). The bump type applies to the base version when starting a new beta line; subsequent betas keep the base and increment `N` (derived from existing `vX.Y.Z-beta.*` tags) — unless the bump type outranks the current beta base, which starts a new line (e.g. `1.33.0-beta.2` + `major` → `2.0.0-beta.1`; + `minor`/`patch` → `1.33.0-beta.3`).
-- Or push a commit to `master` (or `beta`) titled `release(minor-beta): ...` (also `patch-beta`, `major-beta`).
+- Run **Actions → Release Prepare** on `beta` with `channel = beta` and a bump type (`patch`, `minor`, or `major`). The first beta starts a new version line. Subsequent betas increment `N` from the existing `vX.Y.Z-beta.*` tags unless the bump type starts a higher version line. For example, from `1.33.0-beta.2`, choose `patch` or `minor` for `1.33.0-beta.3` or `major` for `2.0.0-beta.1`.
+- Push a commit to `beta` titled `release(minor-beta): ...` (also `patch-beta`, `major-beta`).
 
-Then merge the generated `release/vX.Y.Z-beta.N` PR into `master` (or `beta`). The publish pipeline will:
+Review the build number and merge the generated `release/vX.Y.Z-beta.N` PR into `beta`. The publish pipeline performs these steps.
 
 - Build, sign, and notarize the DMG exactly like stable
 - Create the GitHub Release with **prerelease = true** (the "latest" pointer stays on stable)
 - Add a `<sparkle:channel>beta</sparkle:channel>` item to `appcast.xml`
 - **Skip** the Homebrew cask and README install-URL updates
 - Send the Discord notification prefixed with `[Beta]`
-- Commit release metadata to `master` (or to `beta` and mirror to `master`)
+- Commit release metadata to `beta` and mirror `appcast.xml` to `master`
 
 > **Note:** merge or close a beta release PR before dispatching the next one — two open prepare runs bump from the same pbxproj state and would collide.
 
 ### Promoting a Beta to Stable
 
-Promotion is an ordinary stable release — a full rebuild from master HEAD (the version string is baked into the signed binary, so beta artifacts cannot be re-tagged):
+Promotion requires a fresh stable build because the signed binary contains the beta version string.
 
-1. Ensure `master` contains exactly what should ship (no unwanted commits).
-2. **Actions → Release Prepare** on `master` → run with `channel = stable`. When the current version is a beta, the `-beta.N` suffix is stripped → version `X.Y.Z`, unless the bump type outranks that base (e.g. `1.33.0-beta.2` + `major` → `2.0.0`; + `minor`/`patch` → `1.33.0`).
+1. Open a PR from `beta` into `master`. Verify the diff matches the tested release and includes all stable fixes. Merge with a merge commit to preserve shared history. Check that `master` now contains the intended beta version and build number.
+2. Run **Actions → Release Prepare** on `master` with `stable` and `patch`. For a beta version, this removes the suffix and keeps the tested version number. For example, `1.33.0-beta.2` becomes `1.33.0`.
 3. Review the `release/vX.Y.Z` PR into `master` — the changelog spans everything since the **last stable tag**, so all beta-tested commits are included. Merge.
 4. The publish pipeline runs the full stable path: `prerelease = false`, untagged appcast item, cask + README updated, Discord notify without `[Beta]`. When the app contains `Contents/Helpers/snapzy` and the cask has no `binary` stanza yet, the cask step adds `binary "#{appdir}/Snapzy.app/Contents/Helpers/snapzy"` so Homebrew links the [`snapzy` command](CLI.md).
 5. Verify a beta-channel install is offered `X.Y.Z` (its build number is higher than every beta).
+6. Merge `master` back into `beta` after publication so the next cycle starts from the released version and build.
 
 > **Breaking changes:** commits titled `BREAKING CHANGE: …`, `type!: …` / `type(scope)!: …`, or carrying a `BREAKING CHANGE:` footer are listed in a `### Breaking Changes` section at the top of the generated changelog. Commits are classified on their subject line only.
 >
 > **Changelog folding:** the stable entry is the single source of truth for the whole beta cycle. `generate-changelog.sh` filters release-automation commits (`chore: bump version …`, `chore: update appcast …`, `chore: release v…`) out of every generated changelog, and `update-changelog.sh` removes the `## [X.Y.Z-beta.N]` sections of the same base version from `CHANGELOG.md` when the stable `X.Y.Z` entry is prepended — beta entries never appear alongside their stable promotion. Beta entries of abandoned lines (different base version) are left untouched.
+>
+> **Changelog deduplication:** `generate-changelog.sh` deduplicates across merge commits, rebase-and-merge, cherry-pick backports, and rebased beta branches using four layers: (1) patch-ID matching (`git cherry` and `git patch-id --stable`) against the previous tag's diverged/recent window, (2) two-way `(cherry picked from commit …)` / `Backported-from:` trailer tracking against both already-shipped and in-range commits, (3) scoped normalized-subject deduplication (preferring the canonical human commit over bot backports while never suppressing `Revert` commits), and (4) `### Contributors` attribution restricted strictly to surviving non-bot changelog commits (resolving human `Co-authored-by:` handles when needed).
 
 ### Switching Back from Beta (Downgrade Policy)
 
@@ -148,7 +192,7 @@ Sparkle never offers a lower build than the one installed, so switching the chan
 
 - **Supported path (default):** the beta build stays installed until the next stable release ships with a higher build number — the promotion flow guarantees this. The About-tab warning communicates it.
 - **Manual immediate downgrade:** quit Snapzy, download the latest stable DMG from [GitHub Releases](https://github.com/duongductrong/Snapzy/releases), and replace the app in `/Applications`. Caveat: beta builds may have migrated preferences/data formats; going backwards is unsupported. Recommend exporting the TOML config before joining the beta.
-- **Rejected:** republishing a stable with an artificially inflated build number — it breaks the monotonic counter and confuses appcast history.
+- Avoid inflating the build number of an older stable release. Sparkle could offer it to users already running a beta of the next version.
 
 ### Prerequisites & Process Notes
 
@@ -218,10 +262,10 @@ Release notifications are handled by a **separate workflow** (`release-notify.ym
 **Architecture:**
 
 ```
-release-publish.yml (build → sign → release)
+release-publish.yml (resolve → parallel arm64/x86_64 build → merge/sign/release + receipt)
         ↓ workflow_run trigger
 release-notify.yml
-  ├── prepare  (fetch release metadata from GitHub API)
+  ├── prepare  (read release-receipt artifact → fetch exact tag from GitHub API; fallback to latest)
   ├── discord  (parallel)
   ├── slack    (parallel, add when needed)
   └── telegram (parallel, add when needed)

@@ -92,6 +92,27 @@ final class RecordingConfigurationTests: XCTestCase {
     XCTAssertNil(RecordingToolbarPlacement.centeredOrigin(toolbarSize: size, anchorRect: rect))
   }
 
+  func testRecordingToolbarState_disablesAudioCaptureInGIFModeWithoutMutatingPreferences() {
+    let state = RecordingToolbarState()
+    state.captureAudio = true
+    state.captureMicrophone = true
+
+    state.outputMode = .video
+    XCTAssertTrue(state.isSystemAudioCaptureActive)
+    XCTAssertTrue(state.isMicrophoneCaptureActive)
+
+    state.outputMode = .gif
+    XCTAssertFalse(state.isSystemAudioCaptureActive)
+    XCTAssertFalse(state.isMicrophoneCaptureActive)
+    // Underlying toggles stay preserved when switching back to video
+    XCTAssertTrue(state.captureAudio)
+    XCTAssertTrue(state.captureMicrophone)
+
+    state.outputMode = .video
+    XCTAssertTrue(state.isSystemAudioCaptureActive)
+    XCTAssertTrue(state.isMicrophoneCaptureActive)
+  }
+
   func testRecordingToolbarPlacement_usesOutsideGapWhenBelowSelectionFits() {
     let toolbarSize = CGSize(width: 240, height: 44)
     let screenFrame = CGRect(x: 0, y: 0, width: 1200, height: 900)
