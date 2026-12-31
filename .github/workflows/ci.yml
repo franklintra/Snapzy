@@ -329,8 +329,6 @@ jobs:
                   os.utime(path, (date, date), follow_symlinks=False)
           '
 
-      # Avrea's runners offer their own Swift registry in place of the Git sources.
-      # It has other versions and no submodules, so take the pinned Git ones.
       - name: Build Release (${{ matrix.arch }})
         run: |
           set -euo pipefail
@@ -346,7 +344,6 @@ jobs:
             -configuration Release \
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
-            -packageDependencySCMToRegistryTransformation none \
             -showBuildTimingSummary \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
