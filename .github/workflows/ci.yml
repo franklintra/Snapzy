@@ -347,7 +347,6 @@ jobs:
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
             -packageDependencySCMToRegistryTransformation none \
-            -onlyUsePackageVersionsFromResolvedFile \
             -showBuildTimingSummary \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
