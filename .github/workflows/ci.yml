@@ -25,7 +25,8 @@ concurrency:
 
 jobs:
   checks:
-    runs-on: macos-15
+    # Same switch as release-build: Avrea, or GitHub when its credit is used up.
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 10
 
     steps:
@@ -55,7 +56,8 @@ jobs:
         run: swift test --package-path Packages/SnapzyCLIKit
 
   test:
-    runs-on: macos-15
+    # Same switch as release-build: Avrea, or GitHub when its credit is used up.
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 30
 
     steps:
