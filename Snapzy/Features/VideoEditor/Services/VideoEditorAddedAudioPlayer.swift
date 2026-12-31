@@ -18,6 +18,7 @@
 //
 
 import AVFoundation
+import CoreAudio
 import Foundation
 import QuartzCore
 
@@ -58,6 +59,8 @@ final class VideoEditorAddedAudioPlayer {
     func estimatedCurrentTime() -> TimeInterval {
       if isScheduledPlaying,
          let nodeTime = node.lastRenderTime,
+         // `playerTime(forNodeTime:)` raises an exception for a time without a valid clock.
+         nodeTime.isSampleTimeValid || nodeTime.isHostTimeValid,
          let playerTime = node.playerTime(forNodeTime: nodeTime),
          playerTime.sampleRate > 0 {
         return anchorSourceTime + Double(playerTime.sampleTime) / playerTime.sampleRate
@@ -310,6 +313,29 @@ final class VideoEditorAddedAudioPlayer {
 
   // MARK: - Boosted `AVAudioEngine` Path (`clip.volume > 100%`)
 
+  /// Whether macOS has a default output device. On macOS 26 the mixer of a Mac without one
+  /// still reports a valid format, so the format alone does not show that output is missing.
+  nonisolated static var hasDefaultOutputDevice: Bool {
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    var device = AudioDeviceID(kAudioObjectUnknown)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let status = AudioObjectGetPropertyData(
+      AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device
+    )
+    return status == noErr && device != kAudioObjectUnknown
+  }
+
+  /// Asks for the device first: reading `mainMixerNode` binds the engine to the hardware.
+  nonisolated static func hasUsableOutput(_ engine: AVAudioEngine) -> Bool {
+    guard hasDefaultOutputDevice else { return false }
+    let format = engine.mainMixerNode.outputFormat(forBus: 0)
+    return format.sampleRate > 0 && format.channelCount > 0
+  }
+
   private func ensureBoostEngine(start: Bool, preferredFormat: AVAudioFormat? = nil) -> AVAudioEngine? {
     if let boostEngine, boostEngine.isRunning {
       return boostEngine
@@ -325,8 +351,7 @@ final class VideoEditorAddedAudioPlayer {
       shutdownBoostEngine()
     }
     let engine = boostEngine ?? AVAudioEngine()
-    let outputFormat = engine.mainMixerNode.outputFormat(forBus: 0)
-    if outputFormat.sampleRate <= 0 || outputFormat.channelCount == 0 {
+    if !Self.hasUsableOutput(engine) {
       guard enableOfflineEngineFallbackForTesting else {
         return nil
       }
@@ -524,12 +549,13 @@ final class VideoEditorAddedAudioPlayer {
     let node = AVAudioPlayerNode()
     let timePitch = AVAudioUnitTimePitch()
     timePitch.rate = rate
+    // Before `mainMixerNode`, which would bind the engine to a device a headless Mac lacks.
+    let maxFrames: AVAudioFrameCount = 4096
+    try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
     engine.attach(node)
     engine.attach(timePitch)
     engine.connect(node, to: timePitch, format: format)
     engine.connect(timePitch, to: engine.mainMixerNode, format: format)
-    let maxFrames: AVAudioFrameCount = 4096
-    try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
     try engine.start()
     defer { engine.stop() }
 

@@ -732,7 +732,7 @@ final class VideoEditorProNLEUpgradeTests: XCTestCase {
     state.seek(to: CMTime(seconds: 0.5, preferredTimescale: 600))
     state.addedAudioPlayer.play(at: 0.5, forceSeek: true)
     let previewAudio = try XCTUnwrap(state.addedAudioPlayer.previewStateForTesting(clipId: sfxClip.id))
-    let hasHardwareAudioOutput = AVAudioEngine().mainMixerNode.outputFormat(forBus: 0).channelCount > 0
+    let hasHardwareAudioOutput = VideoEditorAddedAudioPlayer.hasUsableOutput(AVAudioEngine())
     if hasHardwareAudioOutput {
       XCTAssertEqual(previewAudio.volume, 1.8, accuracy: 0.02)
     } else {
