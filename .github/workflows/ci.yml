@@ -77,32 +77,34 @@ jobs:
 
       # Fork: keep DerivedData and SwiftPM checkouts between runs, so a
       # code-only change rebuilds only what changed. Xcode stays pinned above.
+      # GitHub shares a cache with other branches only when it comes from the
+      # default branch, so franklin is the default branch of the fork.
       - name: Restore build cache
         uses: actions/cache@v4
         with:
           path: |
             build/DerivedData
             build/SourcePackages
-          key: dd-test-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          key: dd-test-xcode26.2-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
           restore-keys: |
-            dd-test-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
-            dd-test-xcode26.2-${{ github.ref_name }}-
+            dd-test-xcode26.2-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
             dd-test-xcode26.2-
 
-      # A fresh checkout stamps every file with the current time, which makes
-      # Xcode rebuild everything. Backdate unchanged files to before the cached
-      # build and leave only the files changed since then newer than it.
-      - name: Backdate unchanged sources
+      # Xcode recompiles a file when its date or inode changed, and a checkout
+      # changes both for every file. Give each file a date made from its content,
+      # so only the files that differ from the cached build look new.
+      - name: Date the sources by content
         run: |
-          set -euo pipefail
-          stamp=build/DerivedData/.snapzy-cache-sha
-          if [ -f "$stamp" ] && base=$(cat "$stamp") && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            git ls-files -z | xargs -0 touch -h -t 200101010000
-            git diff --name-only --diff-filter=d -z "$base" HEAD | while IFS= read -r -d '' f; do touch -h "$f"; done
-            echo "Incremental build from cached $base: $(git diff --name-only --diff-filter=d "$base" HEAD | wc -l | tr -d ' ') changed file(s)"
-          else
-            echo "No usable build cache: full build"
-          fi
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          git ls-files -s -z | python3 -c '
+          import os, sys
+          for entry in filter(None, sys.stdin.buffer.read().split(b"\0")):
+              meta, path = entry.split(b"\t", 1)
+              mode, blob = meta.split()[:2]
+              if mode != b"160000":
+                  date = 946684800 + int(blob[:7], 16)
+                  os.utime(path, (date, date), follow_symlinks=False)
+          '
 
       - name: Run tests
         # Below the job timeout so a stuck run still fails this step and the
@@ -223,7 +225,6 @@ jobs:
           fi
 
           tail -20 build/ci-test.log
-          echo "${GITHUB_SHA}" > build/DerivedData/.snapzy-cache-sha
 
       - name: Collect crash reports
         # A test-host abort leaves only "malloc: ..." in the log; the backtrace lives in
@@ -274,6 +275,9 @@ jobs:
         arch: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/franklin' || startsWith(github.ref, 'refs/heads/merge/')) && '["arm64"]' || '["arm64", "x86_64"]') }}
     env:
       BUILD_ARCH: ${{ matrix.arch }}
+      # Whole-module mode compiles all 1,300 files again after any change. The
+      # fork's builds go file by file, so the cache saves the unchanged ones.
+      SWIFT_MODE: ${{ (github.ref == 'refs/heads/franklin' || startsWith(github.ref, 'refs/heads/merge/')) && 'singlefile' || 'wholemodule' }}
 
     steps:
       - name: Checkout
@@ -294,32 +298,34 @@ jobs:
 
       # Fork: keep DerivedData and SwiftPM checkouts between runs, so a
       # code-only change rebuilds only what changed. Xcode stays pinned above.
+      # GitHub shares a cache with other branches only when it comes from the
+      # default branch, so franklin is the default branch of the fork.
       - name: Restore build cache
         uses: actions/cache@v4
         with:
           path: |
             build/DerivedData
             build/SourcePackages
-          key: dd-release-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          key: dd-release-xcode26.2-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-${{ github.sha }}
           restore-keys: |
-            dd-release-xcode26.2-${{ github.ref_name }}-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
-            dd-release-xcode26.2-${{ github.ref_name }}-
+            dd-release-xcode26.2-${{ hashFiles('**/Package.resolved', 'Snapzy.xcodeproj/project.pbxproj') }}-
             dd-release-xcode26.2-
 
-      # A fresh checkout stamps every file with the current time, which makes
-      # Xcode rebuild everything. Backdate unchanged files to before the cached
-      # build and leave only the files changed since then newer than it.
-      - name: Backdate unchanged sources
+      # Xcode recompiles a file when its date or inode changed, and a checkout
+      # changes both for every file. Give each file a date made from its content,
+      # so only the files that differ from the cached build look new.
+      - name: Date the sources by content
         run: |
-          set -euo pipefail
-          stamp=build/DerivedData/.snapzy-cache-sha
-          if [ -f "$stamp" ] && base=$(cat "$stamp") && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            git ls-files -z | xargs -0 touch -h -t 200101010000
-            git diff --name-only --diff-filter=d -z "$base" HEAD | while IFS= read -r -d '' f; do touch -h "$f"; done
-            echo "Incremental build from cached $base: $(git diff --name-only --diff-filter=d "$base" HEAD | wc -l | tr -d ' ') changed file(s)"
-          else
-            echo "No usable build cache: full build"
-          fi
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          git ls-files -s -z | python3 -c '
+          import os, sys
+          for entry in filter(None, sys.stdin.buffer.read().split(b"\0")):
+              meta, path = entry.split(b"\t", 1)
+              mode, blob = meta.split()[:2]
+              if mode != b"160000":
+                  date = 946684800 + int(blob[:7], 16)
+                  os.utime(path, (date, date), follow_symlinks=False)
+          '
 
       - name: Build Release (${{ matrix.arch }})
         run: |
@@ -342,6 +348,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ARCHS="$BUILD_ARCH" \
             ONLY_ACTIVE_ARCH=NO \
+            SWIFT_COMPILATION_MODE="$SWIFT_MODE" \
             build > build/ci-build.log 2>&1
           status=$?
           set -e
@@ -360,7 +367,6 @@ jobs:
           fi
 
           tail -20 build/ci-build.log
-          echo "${GITHUB_SHA}" > build/DerivedData/.snapzy-cache-sha
 
       - name: Verify app bundle
         run: |
