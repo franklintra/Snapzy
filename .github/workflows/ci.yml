@@ -262,7 +262,9 @@ jobs:
       github.event_name != 'push' ||
       (!startsWith(github.event.head_commit.message, 'chore: bump version to v') &&
       !contains(github.event.head_commit.message, '/release/v'))
-    runs-on: macos-15
+    # The variable MAC_RUNNER of the repo picks the machine: an Avrea Mac when it
+    # is set (`mac-app runner avrea`), GitHub's own when it is not.
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     # Single-arch Release builds finish in ~14-24 min on macos-15 (avoiding the
     # 7 GB RAM swap thrashing seen when arm64 + x86_64 compile simultaneously).
     timeout-minutes: 60
