@@ -132,6 +132,7 @@ Batch variant `handleScreenshotCaptures(urls:)`: filters missing files, delegate
 `Snapzy/Services/Clipboard/ClipboardHelper.swift` writes one pasteboard item per capture so receiving apps pick their preferred representation:
 
 - `copyImage(from:)` — `writeObjects([NSURL])` (grants the receiver a sandbox extension), then augments the same item with the encoded data type (`.png`/JPEG/WebP/HEIC/AVIF UTI) and `.tiff` pixel data. When `NSImage` cannot decode the file (e.g. WebP on macOS 13), the item still carries the file URL and original encoded bytes.
+- `copyImageOffMain(from:)` / `queueImageCopy(from:)` — same item, with the file read, decode and TIFF encode off the main thread. Used by the automation copy step, the Quick Access Copy button and the re-copy after an edit. Queued copies are written in the order they were requested; a copy is dropped when anything newer reached the pasteboard after its request, and its file counts as referenced (`isReferencedByGeneralPasteboard`) until it is written.
 - `copyMediaFile(from:)` — videos/GIFs: file-URL write plus same-item `.URL` and `.string` fallbacks for Teams/Electron/WebView paste targets.
 - `copyFileURLs(_:)` — batch file-URL copy for multi-display screenshot sets.
 - Render-based `copyImage(_:format:)` — Annotate/Mockup copies render to the configured format, write a temp file (`Snapzy_clipboard_<uuid>`), then copy like a file.

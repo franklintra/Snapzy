@@ -178,24 +178,122 @@ enum ClipboardHelper {
       return
     }
 
-    let pasteboard = NSPasteboard.general
-    pasteboard.clearContents()
-
     let image = NSImage(contentsOf: url)
-    let encodedData = try? Data(contentsOf: url)
-    let encodedType = pasteboardImageType(for: url.pathExtension)
+    let prepared = PreparedImage(
+      image: image,
+      tiffData: image?.tiffRepresentation,
+      encodedData: try? Data(contentsOf: url),
+      encodedType: pasteboardImageType(for: url.pathExtension)
+    )
+    write(prepared, from: url, to: .general, content: content)
+  }
 
+  /// What the pasteboard needs from an image file.
+  private nonisolated struct PreparedImage: @unchecked Sendable {
+    let image: NSImage?
+    let tiffData: Data?
+    let encodedData: Data?
+    let encodedType: NSPasteboard.PasteboardType?
+  }
+
+  /// The newest queued image copy. Each copy waits for the one before it, so they reach the
+  /// pasteboard in the order they were requested.
+  private static var lastQueuedImageCopy: Task<Int, Never>?
+  /// What the last queued copy left: tells an older queued copy apart from something newer
+  /// that was written while a copy was being prepared.
+  private static var lastQueuedWrite: (pasteboard: NSPasteboard.Name, changeCount: Int)?
+
+  /// `copyImage(from:)` with the file read, decode and TIFF encode (50-150 ms for a large
+  /// Retina capture) off the main actor. Returns once the pasteboard holds the image.
+  ///
+  /// Returns the change count after the write, or the one from the request when nothing was
+  /// written.
+  @discardableResult
+  static func copyImageOffMain(from url: URL, content: ClipboardImageContentOption? = nil) async -> Int {
+    await queueImageCopy(from: url, content: content).value
+  }
+
+  /// Queues `copyImageOffMain(from:)`; its place in the order is taken before this returns.
+  ///
+  /// The last copy wins: a queued copy is dropped when anything else, in any app, was copied
+  /// after it was requested.
+  @discardableResult
+  static func queueImageCopy(
+    from url: URL,
+    content: ClipboardImageContentOption? = nil,
+    to pasteboard: NSPasteboard = .general
+  ) -> Task<Int, Never> {
+    DiagnosticLogger.shared.log(.info, .clipboard, "Copy image from file", context: ["file": url.lastPathComponent])
+    let requestedChangeCount = pasteboard.changeCount
+    let previous = lastQueuedImageCopy
+    let fileAccess = SandboxFileAccessManager.shared.beginAccessingURL(url)
+    PasteboardReferenceTracker.beginCopy(of: url)
+
+    let task = Task { @MainActor () -> Int in
+      defer {
+        PasteboardReferenceTracker.endCopy(of: url)
+        fileAccess.stop()
+      }
+      let prepared = await prepareImage(at: url)
+      _ = await previous?.value
+
+      guard let prepared else {
+        logger.error("ClipboardHelper: file not found \(url.lastPathComponent)")
+        DiagnosticLogger.shared.log(.error, .clipboard, "File not found", context: ["file": url.lastPathComponent])
+        return requestedChangeCount
+      }
+
+      let isUntouched = pasteboard.changeCount == requestedChangeCount
+      let holdsOlderCopy = lastQueuedWrite.map { $0 == (pasteboard.name, pasteboard.changeCount) } ?? false
+      guard isUntouched || holdsOlderCopy else {
+        DiagnosticLogger.shared.log(
+          .info,
+          .clipboard,
+          "Image copy dropped; the clipboard has newer content",
+          context: ["file": url.lastPathComponent]
+        )
+        return requestedChangeCount
+      }
+
+      write(prepared, from: url, to: pasteboard, content: content)
+      lastQueuedWrite = (pasteboard.name, pasteboard.changeCount)
+      return pasteboard.changeCount
+    }
+    lastQueuedImageCopy = task
+    return task
+  }
+
+  /// `nil` when the file is missing.
+  @concurrent
+  private nonisolated static func prepareImage(at url: URL) async -> PreparedImage? {
+    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+    let image = NSImage(contentsOf: url)
+    return PreparedImage(
+      image: image,
+      tiffData: image?.tiffRepresentation,
+      encodedData: try? Data(contentsOf: url),
+      encodedType: pasteboardImageType(for: url.pathExtension)
+    )
+  }
+
+  private static func write(
+    _ prepared: PreparedImage,
+    from url: URL,
+    to pasteboard: NSPasteboard,
+    content: ClipboardImageContentOption?
+  ) {
+    pasteboard.clearContents()
     writeSingleImageItem(
       to: pasteboard,
       fileURL: url,
-      image: image,
-      tiffData: image?.tiffRepresentation,
-      encodedData: encodedData,
-      encodedType: encodedType,
+      image: prepared.image,
+      tiffData: prepared.tiffData,
+      encodedData: prepared.encodedData,
+      encodedType: prepared.encodedType,
       content: content
     )
 
-    if image == nil {
+    if prepared.image == nil {
       // Fallback: file exists but NSImage can't decode it (e.g. WebP on macOS 13).
       // The pasteboard item still exposes the file URL and original encoded data.
       logger.warning("ClipboardHelper: could not decode image, file/data-only clipboard for \(url.lastPathComponent)")
@@ -205,61 +303,6 @@ enum ClipboardHelper {
         "Image decode failed, file/data-only",
         context: ["file": url.lastPathComponent]
       )
-    }
-
-    logger.info("Clipboard: copied file \(url.lastPathComponent)")
-  }
-
-  /// Off-main variant of `copyImage(from:)` for the post-save re-copy path.
-  /// File read, image decode and TIFF encode (the expensive parts, 50-150ms+ for
-  /// Retina captures) run on the calling background queue; only the pasteboard
-  /// write hops to main. Capture files live inside the app container, so no
-  /// security scope is needed for the read — the scoped-access token is acquired
-  /// on main for parity with the main-thread variant.
-  nonisolated static func copyImageOffMain(from url: URL) async {
-    DiagnosticLogger.shared.log(
-      .info,
-      .clipboard,
-      "Copy image from file (off-main)",
-      context: ["file": url.lastPathComponent]
-    )
-
-    guard FileManager.default.fileExists(atPath: url.path) else {
-      logger.error("ClipboardHelper: file not found \(url.lastPathComponent)")
-      DiagnosticLogger.shared.log(.error, .clipboard, "File not found", context: ["file": url.lastPathComponent])
-      return
-    }
-
-    // Heavy work off-main
-    let image = NSImage(contentsOf: url)
-    let tiffData = image?.tiffRepresentation
-    let encodedData = try? Data(contentsOf: url)
-    let encodedType = pasteboardImageType(for: url.pathExtension)
-
-    await MainActor.run {
-      let fileAccess = SandboxFileAccessManager.shared.beginAccessingURL(url)
-      defer { fileAccess.stop() }
-
-      let pasteboard = NSPasteboard.general
-      pasteboard.clearContents()
-      writeSingleImageItem(
-        to: pasteboard,
-        fileURL: url,
-        image: image,
-        tiffData: tiffData,
-        encodedData: encodedData,
-        encodedType: encodedType
-      )
-
-      if image == nil {
-        logger.warning("ClipboardHelper: could not decode image, file/data-only clipboard for \(url.lastPathComponent)")
-        DiagnosticLogger.shared.log(
-          .warning,
-          .clipboard,
-          "Image decode failed, file/data-only",
-          context: ["file": url.lastPathComponent]
-        )
-      }
     }
 
     logger.info("Clipboard: copied file \(url.lastPathComponent)")
@@ -517,7 +560,8 @@ enum ClipboardHelper {
 
   /// `true` when the general pasteboard still holds exactly what Snapzy last
   /// copied and that content references `url` — i.e. nothing has been copied
-  /// since, so receivers may still read the file at paste time.
+  /// since, so receivers may still read the file at paste time. Also `true`
+  /// while a queued copy of `url` has not reached the pasteboard yet.
   ///
   /// Temp-file cleanup uses this to avoid deleting a file the pasteboard still
   /// references: receivers (Slack, Messenger, Finder, ...) resolve the file URL
@@ -539,6 +583,22 @@ enum ClipboardHelper {
   private enum PasteboardReferenceTracker {
     private static let lock = NSLock()
     private static var lastWrite: (urls: Set<URL>, changeCount: Int)?
+    /// Queued copies per file that still have to read it.
+    private static var queuedCopies: [URL: Int] = [:]
+
+    static func beginCopy(of url: URL) {
+      lock.lock()
+      queuedCopies[url.standardizedFileURL, default: 0] += 1
+      lock.unlock()
+    }
+
+    static func endCopy(of url: URL) {
+      let key = url.standardizedFileURL
+      lock.lock()
+      let remaining = (queuedCopies[key] ?? 0) - 1
+      queuedCopies[key] = remaining > 0 ? remaining : nil
+      lock.unlock()
+    }
 
     static func record(urls: [URL], changeCount: Int) {
       lock.lock()
@@ -549,6 +609,7 @@ enum ClipboardHelper {
     static func contains(_ url: URL, changeCount: Int) -> Bool {
       lock.lock()
       defer { lock.unlock() }
+      if queuedCopies[url.standardizedFileURL] != nil { return true }
       guard let lastWrite, lastWrite.changeCount == changeCount else { return false }
       return lastWrite.urls.contains(url.standardizedFileURL)
     }

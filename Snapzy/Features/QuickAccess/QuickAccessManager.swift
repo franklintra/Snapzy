@@ -184,6 +184,8 @@ final class QuickAccessManager: ObservableObject {
   private var editingItemIds: Set<UUID> = []
   /// Tracks items doing async work, such as GIF conversion or cloud upload.
   private var activityHoldItemIds: Set<UUID> = []
+  /// Items whose clipboard copy has not finished yet.
+  private var copyingItemIds: Set<UUID> = []
   private let hoverShortcutRegistry = QuickAccessHoverShortcutRegistry()
   private var editHotKeyRef: EventHotKeyRef?
   private var editHotKeyHandler: EventHandlerRef?
@@ -1159,10 +1161,15 @@ final class QuickAccessManager: ObservableObject {
     // It must finish before the card goes: removing a card deletes its temp
     // file, which a pending image read would then miss.
     let url = item.url
+    // The card stays clickable while the image is prepared: a second click must not copy again.
+    guard copyingItemIds.insert(id).inserted else { return }
     // Keep the card (and its temp file) alive while the copy runs.
     pauseCountdownForActivity(id)
     Task { @MainActor in
-      defer { self.resumeCountdownForActivity(id) }
+      defer {
+        self.copyingItemIds.remove(id)
+        self.resumeCountdownForActivity(id)
+      }
       guard self.items.contains(where: { $0.id == id }) else { return }
       await QuickAccessActionPerformer.shared.copy(item)
       DiagnosticLogger.shared.log(

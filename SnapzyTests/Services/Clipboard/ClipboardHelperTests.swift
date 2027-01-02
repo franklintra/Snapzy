@@ -196,6 +196,86 @@ final class ClipboardHelperTests: XCTestCase {
     XCTAssertEqual(readURLs?[1].standardizedFileURL, url2.standardizedFileURL)
   }
 
+  // MARK: - Queued copies
+  // A private pasteboard: these tests depend on nothing else writing to it meanwhile.
+
+  private func makeQueueFixture(files: [String]) throws -> (pasteboard: NSPasteboard, urls: [URL]) {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let pasteboard = NSPasteboard.withUniqueName()
+    addTeardownBlock { @MainActor in
+      pasteboard.releaseGlobally()
+      try? FileManager.default.removeItem(at: directory)
+    }
+    let cgImage = try XCTUnwrap(TestImageFactory.solidColor(width: 10, height: 10))
+    let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: 10, height: 10))
+    let data = try XCTUnwrap(AnnotateExporter.imageData(from: nsImage, for: "png"))
+    let urls = files.map { directory.appendingPathComponent($0) }
+    for url in urls { try data.write(to: url) }
+    return (pasteboard, urls)
+  }
+
+  private func copiedFile(on pasteboard: NSPasteboard) -> String? {
+    (pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL])?.first?.lastPathComponent
+  }
+
+  func testQueueImageCopy_writesTheSameItemAsTheSynchronousCopy() async throws {
+    let (pasteboard, urls) = try makeQueueFixture(files: ["test.png"])
+
+    let changeCount = await ClipboardHelper.queueImageCopy(from: urls[0], content: .imageAndFile, to: pasteboard).value
+
+    XCTAssertEqual(changeCount, pasteboard.changeCount)
+    XCTAssertEqual(pasteboard.pasteboardItems?.count, 1)
+    let item = try XCTUnwrap(pasteboard.pasteboardItems?.first)
+    XCTAssertEqual(copiedFile(on: pasteboard), "test.png")
+    XCTAssertEqual(item.data(forType: .png), try Data(contentsOf: urls[0]))
+    XCTAssertTrue(item.types.contains(.tiff))
+  }
+
+  func testQueueImageCopy_lastRequestWins() async throws {
+    let (pasteboard, urls) = try makeQueueFixture(files: ["first.png", "second.png"])
+
+    let first = ClipboardHelper.queueImageCopy(from: urls[0], content: .imageAndFile, to: pasteboard)
+    let second = ClipboardHelper.queueImageCopy(from: urls[1], content: .imageAndFile, to: pasteboard)
+    let changeCounts = await (first.value, second.value)
+
+    XCTAssertEqual(copiedFile(on: pasteboard), "second.png")
+    XCTAssertLessThan(changeCounts.0, changeCounts.1)
+  }
+
+  func testQueueImageCopy_neverOverwritesNewerContent() async throws {
+    let (pasteboard, urls) = try makeQueueFixture(files: ["test.png"])
+
+    let copy = ClipboardHelper.queueImageCopy(from: urls[0], content: .imageAndFile, to: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("copied meanwhile", forType: .string)
+    let changeCount = await copy.value
+
+    XCTAssertEqual(pasteboard.string(forType: .string), "copied meanwhile")
+    XCTAssertNotEqual(changeCount, pasteboard.changeCount)
+  }
+
+  func testQueueImageCopy_missingFile_keepsTheOlderCopy() async throws {
+    let (pasteboard, urls) = try makeQueueFixture(files: ["test.png"])
+    let missing = urls[0].deletingLastPathComponent().appendingPathComponent("missing.png")
+
+    let copy = ClipboardHelper.queueImageCopy(from: urls[0], content: .imageAndFile, to: pasteboard)
+    _ = await ClipboardHelper.queueImageCopy(from: missing, content: .imageAndFile, to: pasteboard).value
+    _ = await copy.value
+
+    XCTAssertEqual(copiedFile(on: pasteboard), "test.png")
+  }
+
+  func testQueueImageCopy_keepsItsFileUntilWritten() async throws {
+    let (pasteboard, urls) = try makeQueueFixture(files: ["test.png"])
+
+    let copy = ClipboardHelper.queueImageCopy(from: urls[0], content: .imageOnly, to: pasteboard)
+    XCTAssertTrue(ClipboardHelper.isReferencedByGeneralPasteboard(urls[0]))
+    _ = await copy.value
+
+    XCTAssertFalse(ClipboardHelper.isReferencedByGeneralPasteboard(urls[0]))
+  }
+
   // MARK: - Image-only clipboard content (#699)
   // The mode is passed explicitly: the setting lives in shared UserDefaults, and
   // parallel test processes copying images would otherwise race on it.
