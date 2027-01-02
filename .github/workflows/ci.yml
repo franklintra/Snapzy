@@ -26,7 +26,7 @@ concurrency:
 jobs:
   checks:
     # Same switch as release-build: Avrea, or GitHub when its credit is used up.
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
     timeout-minutes: 10
 
     steps:
@@ -57,7 +57,7 @@ jobs:
 
   test:
     # Same switch as release-build: Avrea, or GitHub when its credit is used up.
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
     timeout-minutes: 30
 
     steps:
@@ -267,7 +267,7 @@ jobs:
       !contains(github.event.head_commit.message, '/release/v'))
     # The variable MAC_RUNNER of the repo picks the machine: an Avrea Mac when it
     # is set (`mac-app runner avrea`), GitHub's own when it is not.
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
     # Single-arch Release builds finish in ~14-24 min on macos-15 (avoiding the
     # 7 GB RAM swap thrashing seen when arm64 + x86_64 compile simultaneously).
     timeout-minutes: 60
