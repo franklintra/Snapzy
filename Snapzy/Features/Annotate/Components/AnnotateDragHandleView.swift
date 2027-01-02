@@ -51,6 +51,10 @@ final class DragHandleNSView: NSView {
   /// Dedicated queue for file writes on drop (off main thread)
   private static let writeQueue = OperationQueue()
 
+  /// Pause in the edits before the fallback file is rendered, so typing or a slider drag
+  /// costs one render instead of one per change.
+  private static let fallbackPreparationDelay: UInt64 = 300_000_000
+
   init(state: AnnotateState) {
     self.state = state
     super.init(frame: .zero)
@@ -344,6 +348,7 @@ extension DragHandleNSView {
   private func scheduleFallbackPreparationIfNeeded() {
     fallbackGenerationSequence &+= 1
     let generation = fallbackGenerationSequence
+    let previousTask = fallbackPreparationTask
     cancelFallbackPreparationTask()
     preparedFallbackSignature = nil
 
@@ -369,13 +374,59 @@ extension DragHandleNSView {
 
     state.setDragToAppPreparationState(.preparing)
     fallbackPreparationTask = Task(priority: .utility) { @MainActor [weak self] in
-      await Task.yield()
+      try? await Task.sleep(nanoseconds: Self.fallbackPreparationDelay)
+      // A detached render can't be interrupted: wait for it, so two full-size bitmaps never pile up.
+      await previousTask?.value
 
-      guard let self,
-            !Task.isCancelled,
-            self.fallbackGenerationSequence == generation,
-            self.currentFallbackSignature == signature else { return }
-      _ = self.prepareConcreteFallbackFileIfNeeded(for: signature)
+      guard let snapshot = self?.fallbackSnapshot(generation: generation, signature: signature) else { return }
+      let baseName = self?.fallbackBaseName ?? "annotated_image"
+      let fileExtension = Self.preferredFormatExtension()
+      let fileURL = await Task.detached(priority: .userInitiated) {
+        await Self.renderFallbackFile(from: snapshot, baseName: baseName, fileExtension: fileExtension)
+      }.value
+
+      guard let self, self.isCurrentFallbackRequest(generation: generation, signature: signature) else {
+        // A newer edit, a drag that rendered its own file, or a closed window: drop these pixels.
+        if let fileURL {
+          Self.removeFallbackFile(at: fileURL)
+        }
+        return
+      }
+      guard let fileURL else {
+        self.state.setDragToAppPreparationState(.unavailable)
+        return
+      }
+      self.adoptFallbackFile(fileURL, for: signature)
+    }
+  }
+
+  private func isCurrentFallbackRequest(generation: UInt64, signature: DragFallbackSignature) -> Bool {
+    !Task.isCancelled
+      && fallbackGenerationSequence == generation
+      && currentFallbackSignature == signature
+  }
+
+  /// Render inputs for the pending preparation, or nil when it is stale or has nothing to render.
+  private func fallbackSnapshot(generation: UInt64, signature: DragFallbackSignature) -> AnnotateRenderSnapshot? {
+    guard isCurrentFallbackRequest(generation: generation, signature: signature) else { return nil }
+    guard let snapshot = state.makeRenderSnapshot() else {
+      state.setDragToAppPreparationState(.unavailable)
+      return nil
+    }
+    return snapshot
+  }
+
+  private var fallbackBaseName: String {
+    state.sourceURL?.deletingPathExtension().lastPathComponent ?? "annotated_image"
+  }
+
+  private func adoptFallbackFile(_ fileURL: URL, for signature: DragFallbackSignature) {
+    let previousFallbackFileURL = generatedFallbackFileURL
+    generatedFallbackFileURL = fileURL
+    preparedFallbackSignature = signature
+    state.setDragToAppPreparationState(.ready)
+    if let previousFallbackFileURL {
+      Self.removeFallbackFile(at: previousFallbackFileURL)
     }
   }
 
@@ -394,44 +445,59 @@ extension DragHandleNSView {
     preparedFallbackSignature = nil
   }
 
+  /// Renders the file right away, for a drag that starts before the background preparation is done.
   @MainActor
   private func prepareConcreteFallbackFileIfNeeded(for signature: DragFallbackSignature) -> URL? {
-    guard let image = AnnotateExporter.renderFinalImage(state: state) else {
+    guard let image = AnnotateExporter.renderFinalImage(state: state),
+          let fileURL = Self.writeFallbackFile(
+            image,
+            baseName: fallbackBaseName,
+            fileExtension: Self.preferredFormatExtension()
+          ) else {
       state.setDragToAppPreparationState(.unavailable)
       return nil
     }
+    adoptFallbackFile(fileURL, for: signature)
+    return fileURL
+  }
 
-    let ext = Self.preferredFormatExtension()
-    guard let data = AnnotateExporter.imageData(from: image, for: ext) else {
-      state.setDragToAppPreparationState(.unavailable)
-      return nil
-    }
+  /// Runs on the calling (background) task; only mockup compositing hops to main.
+  nonisolated private static func renderFallbackFile(
+    from snapshot: AnnotateRenderSnapshot,
+    baseName: String,
+    fileExtension: String
+  ) async -> URL? {
+    guard let image = await AnnotateExporter.renderFinalImage(snapshot: snapshot) else { return nil }
+    return writeFallbackFile(image, baseName: baseName, fileExtension: fileExtension)
+  }
 
-    let rootDirectory = Self.dragFallbackRootDirectory()
-    let sessionDirectory = rootDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    let baseName = state.sourceURL?.deletingPathExtension().lastPathComponent ?? "annotated_image"
-    let fileURL = sessionDirectory.appendingPathComponent("\(baseName)_annotated.\(ext)")
-    let previousFallbackFileURL = generatedFallbackFileURL
+  nonisolated private static func writeFallbackFile(
+    _ image: NSImage,
+    baseName: String,
+    fileExtension: String
+  ) -> URL? {
+    guard let data = AnnotateExporter.imageData(from: image, for: fileExtension) else { return nil }
 
+    let sessionDirectory = dragFallbackRootDirectory()
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let fileURL = sessionDirectory.appendingPathComponent("\(baseName)_annotated.\(fileExtension)")
     do {
       try FileManager.default.createDirectory(at: sessionDirectory, withIntermediateDirectories: true)
       try data.write(to: fileURL, options: .atomic)
-      generatedFallbackFileURL = fileURL
-      preparedFallbackSignature = signature
-      state.setDragToAppPreparationState(.ready)
-      if let previousFallbackFileURL {
-        try? FileManager.default.removeItem(at: previousFallbackFileURL.deletingLastPathComponent())
-      }
       return fileURL
     } catch {
       try? FileManager.default.removeItem(at: sessionDirectory)
-      state.setDragToAppPreparationState(.unavailable)
       DiagnosticLogger.shared.logError(.annotate, error, "Annotate drag fallback export failed")
       return nil
     }
   }
 
-  private static func dragFallbackRootDirectory() -> URL {
+  /// Each fallback file has its own directory.
+  nonisolated private static func removeFallbackFile(at fileURL: URL) {
+    try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
+  }
+
+  nonisolated private static func dragFallbackRootDirectory() -> URL {
     let fileManager = FileManager.default
     if let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
       let url = appSupport

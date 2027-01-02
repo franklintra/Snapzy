@@ -259,7 +259,7 @@ source image.
 ## Drag-to-App
 
 - `AnnotateDragHandleView` + `DragHandleNSView`: lazy `NSFilePromiseProvider` (`AnnotateDragFilePromiseProvider`) + guaranteed rendered file-URL fallback staged under `Captures/AnnotateDrag/` so file-url-only targets accept the first drag.
-- `DragFallbackSignature` invalidates/renders the staged fallback when editor state changes.
+- `DragFallbackSignature` invalidates the staged fallback when editor state changes. The new one is rendered from an `AnnotateRenderSnapshot` and encoded off-main, 300 ms after the last edit, one render at a time; a stale result is dropped. A drag that starts earlier renders its own file synchronously, so it never carries old pixels.
 - Completion policy: `annotate.closeAfterDrag` (default true — saves edits, dismisses QA card) and `annotate.bringForwardAfterDrag` (default false — reactivate preserved editor).
 
 ## Bottom Bar
