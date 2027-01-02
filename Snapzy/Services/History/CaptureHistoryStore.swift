@@ -32,6 +32,8 @@ final class CaptureHistoryStore: ObservableObject {
 
   private var dbPool: DatabasePool?
   private var cancellable: AnyDatabaseCancellable?
+  /// Files whose record is queued for insertion, so a database reader may not see it yet.
+  private var queuedFilePaths: [String: Int] = [:]
 
   private init() {
     do {
@@ -94,7 +96,43 @@ final class CaptureHistoryStore: ObservableObject {
   /// Add a new capture record.
   /// Respects the `historyEnabled` preference; no-op if disabled.
   func add(_ record: CaptureHistoryRecord) {
-    guard let dbPool = requireDatabase(for: "add capture history record") else { return }
+    guard let dbPool = databaseForAdding(record) else { return }
+
+    do {
+      try dbPool.write { db in
+        try record.insert(db)
+      }
+      logAdd(of: record, error: nil)
+    } catch {
+      logAdd(of: record, error: error)
+    }
+  }
+
+  /// `add(_:)` without blocking the main actor on the disk. Returns once the record is stored.
+  ///
+  /// The insert is queued on the database writer before the first suspension: records keep the
+  /// order of the calls, and an update or removal of the same file made meanwhile runs after it.
+  private func addOffMain(_ record: CaptureHistoryRecord) async {
+    guard let dbPool = databaseForAdding(record) else { return }
+
+    queuedFilePaths[record.filePath, default: 0] += 1
+    let error: Error? = await withCheckedContinuation { (continuation: CheckedContinuation<Error?, Never>) in
+      dbPool.asyncWrite({ db in
+        try record.insert(db)
+      }, completion: { _, result in
+        switch result {
+        case .success: continuation.resume(returning: nil)
+        case .failure(let error): continuation.resume(returning: error)
+        }
+      })
+    }
+    let remaining = (queuedFilePaths[record.filePath] ?? 0) - 1
+    queuedFilePaths[record.filePath] = remaining > 0 ? remaining : nil
+    logAdd(of: record, error: error)
+  }
+
+  private func databaseForAdding(_ record: CaptureHistoryRecord) -> DatabasePool? {
+    guard let dbPool = requireDatabase(for: "add capture history record") else { return nil }
 
     guard userDefaults.snapzyHistoryEnabled else {
       logger.debug("History disabled, skipping record for \(record.fileName)")
@@ -104,25 +142,13 @@ final class CaptureHistoryStore: ObservableObject {
         "Capture history add skipped; history disabled",
         context: ["fileName": record.fileName, "type": record.captureType.rawValue]
       )
-      return
+      return nil
     }
+    return dbPool
+  }
 
-    do {
-      try dbPool.write { db in
-        try record.insert(db)
-      }
-      logger.info("Capture history record added: \(record.fileName)")
-      DiagnosticLogger.shared.log(
-        .info,
-        .history,
-        "Capture history record added",
-        context: [
-          "fileName": record.fileName,
-          "type": record.captureType.rawValue,
-          "fileSize": "\(record.fileSize)",
-        ]
-      )
-    } catch {
+  private func logAdd(of record: CaptureHistoryRecord, error: Error?) {
+    if let error {
       logger.error("Failed to add capture history record: \(error.localizedDescription)")
       DiagnosticLogger.shared.logError(
         .history,
@@ -130,7 +156,19 @@ final class CaptureHistoryStore: ObservableObject {
         "Capture history record add failed",
         context: ["fileName": record.fileName, "type": record.captureType.rawValue]
       )
+      return
     }
+    logger.info("Capture history record added: \(record.fileName)")
+    DiagnosticLogger.shared.log(
+      .info,
+      .history,
+      "Capture history record added",
+      context: [
+        "fileName": record.fileName,
+        "type": record.captureType.rawValue,
+        "fileSize": "\(record.fileSize)",
+      ]
+    )
   }
 
   /// Remove a record by ID and delete its thumbnail if present
@@ -458,11 +496,15 @@ final class CaptureHistoryStore: ObservableObject {
     guard let dbPool = requireDatabase(for: "check capture history record existence") else { return false }
 
     do {
-      let count = try dbPool.read { db in
+      let countRecords: (Database) throws -> Int = { db in
         try CaptureHistoryRecord
           .filter(Column("filePath") == filePath)
           .fetchCount(db)
       }
+      // A reader can miss an insert that is still queued; the writer runs after it.
+      let count = queuedFilePaths[filePath] == nil
+        ? try dbPool.read(countRecords)
+        : try dbPool.writeWithoutTransaction(countRecords)
       return count > 0
     } catch {
       logger.error("Failed to check record existence: \(error.localizedDescription)")
@@ -780,6 +822,27 @@ final class CaptureHistoryStore: ObservableObject {
     width: Int? = nil,
     height: Int? = nil
   ) {
+    add(makeRecord(url: url, captureType: captureType, duration: duration, width: width, height: height))
+  }
+
+  /// `addCapture` without blocking the main actor on the disk. Returns once the record is stored.
+  func addCaptureOffMain(
+    url: URL,
+    captureType: CaptureHistoryType,
+    duration: TimeInterval? = nil,
+    width: Int? = nil,
+    height: Int? = nil
+  ) async {
+    await addOffMain(makeRecord(url: url, captureType: captureType, duration: duration, width: width, height: height))
+  }
+
+  private func makeRecord(
+    url: URL,
+    captureType: CaptureHistoryType,
+    duration: TimeInterval?,
+    width: Int?,
+    height: Int?
+  ) -> CaptureHistoryRecord {
     let fileSize: Int64
     do {
       let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
@@ -794,7 +857,7 @@ final class CaptureHistoryStore: ObservableObject {
       )
     }
 
-    let record = CaptureHistoryRecord(
+    return CaptureHistoryRecord(
       id: UUID(),
       filePath: url.path,
       fileName: url.lastPathComponent,
@@ -807,8 +870,6 @@ final class CaptureHistoryStore: ObservableObject {
       thumbnailPath: nil,
       isDeleted: false
     )
-
-    add(record)
   }
 
   /// Clear all thumbnail paths without deleting records

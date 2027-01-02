@@ -207,7 +207,7 @@ final class PostCaptureActionHandler {
       }
     }
 
-    CaptureHistoryStore.shared.addCapture(
+    await CaptureHistoryStore.shared.addCaptureOffMain(
       url: url,
       captureType: .screenshot,
       width: width,
@@ -276,7 +276,7 @@ final class PostCaptureActionHandler {
       }
     }
 
-    CaptureHistoryStore.shared.addCapture(
+    await CaptureHistoryStore.shared.addCaptureOffMain(
       url: url,
       captureType: captureType,
       duration: duration,

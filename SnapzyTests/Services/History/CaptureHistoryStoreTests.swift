@@ -297,6 +297,55 @@ final class CaptureHistoryStoreTests: XCTestCase {
     XCTAssertEqual(record?.height, 200)
   }
 
+  // MARK: - addCaptureOffMain
+
+  func testAddCaptureOffMain_isStoredOnReturn() async throws {
+    let fileURL = testDirectory.appendingPathComponent("capture.png")
+    try Data("hello capture".utf8).write(to: fileURL)
+
+    await CaptureHistoryStore.shared.addCaptureOffMain(url: fileURL, captureType: .screenshot, width: 100, height: 200)
+    CaptureHistoryStore.shared.refreshRecords()
+
+    let record = try XCTUnwrap(CaptureHistoryStore.shared.records.first { $0.filePath == fileURL.path })
+    XCTAssertEqual(record.fileSize, 13)
+    XCTAssertEqual(record.width, 100)
+    XCTAssertEqual(record.height, 200)
+  }
+
+  func testAddCaptureOffMain_noOpWhenHistoryDisabled() async {
+    defaults.set(false, forKey: PreferencesKeys.historyEnabled)
+    let fileURL = testDirectory.appendingPathComponent("capture.png")
+
+    await CaptureHistoryStore.shared.addCaptureOffMain(url: fileURL, captureType: .screenshot)
+
+    XCTAssertFalse(CaptureHistoryStore.shared.hasRecord(forFilePath: fileURL.path))
+  }
+
+  /// A card can be saved or deleted while its record is still being written.
+  func testAddCaptureOffMain_updateAndRemovalMeanwhileRunAfterTheInsert() async throws {
+    let moved = testDirectory.appendingPathComponent("moved.png")
+    let deleted = testDirectory.appendingPathComponent("deleted.png")
+    for url in [moved, deleted] {
+      try Data([1]).write(to: url)
+    }
+    let store = CaptureHistoryStore.shared
+    let inserts = [moved, deleted].map { url in
+      Task { @MainActor in await store.addCaptureOffMain(url: url, captureType: .screenshot) }
+    }
+    // True as soon as an insert is queued, whether or not it has finished.
+    while !store.hasRecord(forFilePath: moved.path) || !store.hasRecord(forFilePath: deleted.path) {
+      await Task.yield()
+    }
+
+    XCTAssertEqual(store.updateFilePath(from: moved.path, to: "/tmp/exported.png"), 1)
+    store.removeByFilePath(deleted.path)
+    for insert in inserts { await insert.value }
+
+    XCTAssertFalse(store.hasRecord(forFilePath: moved.path))
+    XCTAssertTrue(store.hasRecord(forFilePath: "/tmp/exported.png"))
+    XCTAssertFalse(store.hasRecord(forFilePath: deleted.path))
+  }
+
   // MARK: - clearAllThumbnailPaths
 
   func testClearAllThumbnailPaths_nullifiesPaths() {
