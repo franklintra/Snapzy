@@ -617,11 +617,14 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         QuickAccessManager.shared.updateItemThumbnail(id: itemId, thumbnail: instantThumbnail, fullResImage: nil)
       }
 
-      forceClose(perfInterval: returnInterval)
+      // The card comes back when the file is written: until then, the file still holds the
+      // pixels from before the edit, for instance from before a redaction.
+      forceClose(perfInterval: returnInterval, revealsCard: false)
 
       Task.detached(priority: .userInitiated) {
         guard let renderSnapshot else {
           DiagnosticLogger.shared.log(.error, .annotate, "Save-and-close skipped: no render snapshot")
+          await Self.revealCard(for: itemId)
           return
         }
 
@@ -632,6 +635,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
 
         guard let renderedImage else {
           DiagnosticLogger.shared.log(.error, .annotate, "Save-and-close render failed; file not saved")
+          await Self.revealCard(for: itemId)
           return
         }
 
@@ -653,15 +657,20 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
           }
         }
 
-        // Save to file (encode off-main; scoped write + history on main)
-        guard let sourceURL,
-              await AnnotateExporter.saveToFileOffMain(image: renderedImage, sourceURL: sourceURL) else { return }
-
-        await Self.persistCommittedSessionOffMain(sessionSnapshot, for: sourceURL)
-        await PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
-          for: .screenshot,
-          url: sourceURL
-        )
+        guard let sourceURL else {
+          await Self.revealCard(for: itemId)
+          return
+        }
+        await MainActor.run {
+          Self.saveInBackground(
+            renderedImage,
+            to: sourceURL,
+            sessionSnapshot: sessionSnapshot,
+            recopiesToClipboard: true
+          ) {
+            Self.revealCard(for: itemId)
+          }
+        }
       }
     } else {
       AnnotateExporter.saveAs(state: state, closeWindow: true)
@@ -1254,9 +1263,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
       sessionSnapshot: sessionSnapshot,
       recopiesToClipboard: recopiesToClipboard
     ) {
-      // Skip when the item was opened again meanwhile.
-      guard let itemId, !AnnotateManager.shared.isOpen(for: itemId) else { return }
-      QuickAccessManager.shared.setWindowOpen(id: itemId, isOpen: false)
+      Self.revealCard(for: itemId)
     }
 
     let staysOnScreen = isQuickAccessItemOnScreen
@@ -1269,6 +1276,12 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         }
       }
     }
+  }
+
+  /// Brings the Quick Access card back after a save, unless the item was opened again meanwhile.
+  private static func revealCard(for itemId: UUID?) {
+    guard let itemId, !AnnotateManager.shared.isOpen(for: itemId) else { return }
+    QuickAccessManager.shared.setWindowOpen(id: itemId, isOpen: false)
   }
 
   /// True when the edited capture stays reachable while its editor is open: it is pinned, or

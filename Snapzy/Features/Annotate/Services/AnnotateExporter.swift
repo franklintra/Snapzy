@@ -90,28 +90,6 @@ final class AnnotateExporter {
     }
   }
 
-  /// Off-main variant of `saveToFile`: the full-res encode runs on the calling (background)
-  /// queue — it is the most expensive step — while only the sandbox-scoped write and
-  /// history bookkeeping hop to main (both main-bound APIs, ~ms).
-  nonisolated static func saveToFileOffMain(image: NSImage, sourceURL: URL) async -> Bool {
-    DiagnosticLogger.shared.log(.info, .annotate, "Background save", context: ["file": sourceURL.lastPathComponent])
-
-    guard let data = imageData(from: image, for: sourceURL.pathExtension) else { return false }
-
-    do {
-      try await MainActor.run {
-        try SandboxFileAccessManager.shared.withScopedAccess(to: sourceURL.deletingLastPathComponent()) {
-          try data.write(to: sourceURL, options: .atomic)
-        }
-        CaptureHistoryStore.shared.markFileChanged(at: sourceURL)
-      }
-      return true
-    } catch {
-      DiagnosticLogger.shared.logError(.annotate, error, "Background save failed")
-      return false
-    }
-  }
-
   /// Encodes `image` in the format of `url` and replaces the file. Synchronous and free of
   /// main-thread work, so `BackgroundFileWriter` can run it. The caller holds the scoped access
   /// and updates the history record.
