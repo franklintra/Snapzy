@@ -641,7 +641,10 @@ final class RecordingToolbarWindow: NSWindow {
 
   func updateAnchorRect(_ rect: CGRect) {
     anchorRect = rect
-    state.areaSize = rect.size
+    // A pure move keeps the size: don't re-render the panel for it.
+    if state.areaSize != rect.size {
+      state.areaSize = rect.size
+    }
     positionBelowRect(rect)
   }
 }

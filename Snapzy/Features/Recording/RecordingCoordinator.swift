@@ -53,6 +53,10 @@ final class RecordingCoordinator: ObservableObject {
 
   private var cameraOverlayWindow: RecordingCameraOverlayWindow?
   private var studioCameraWriter: RecordingCameraWriter?
+  /// Caps live drag geometry at one apply per display frame.
+  private lazy var liveUpdateCoalescer = RecordingLiveRegionUpdateCoalescer { [weak self] rect in
+    self?.updateOverlayHighlightsOnly(rect)
+  }
 
   private struct ToolbarConfiguration {
     let format: VideoFormat
@@ -507,6 +511,7 @@ final class RecordingCoordinator: ObservableObject {
     windowTarget: WindowCaptureTarget?,
     syncToolbarMode: Bool = true
   ) {
+    liveUpdateCoalescer.discardPending()
     selectedRect = rect
     selectedWindowTarget = windowTarget
     if RecordingDisplaySelectionLogic.shouldSaveLastArea(for: captureMode) {
@@ -527,7 +532,7 @@ final class RecordingCoordinator: ObservableObject {
     }
   }
 
-  /// Lightweight path for drag/resize events — updates overlay visuals and
+  /// Lightweight per-frame path for drag/resize events — updates overlay visuals and
   /// toolbar position without the expensive work (UserDefaults persistence,
   /// @Published setters, cursor rect invalidation).
   /// Toolbar repositioning is cheap here because fixes 5+6 removed
@@ -540,8 +545,9 @@ final class RecordingCoordinator: ObservableObject {
     toolbarWindow?.updateAnchorRect(rect)
   }
 
-  /// Finalize a drag/resize: persist the rect and reposition the toolbar.
+  /// Finalize a drag/resize: flush the pending rect, persist it and reposition the toolbar.
   private func finalizeDragOrResize() {
+    liveUpdateCoalescer.flush()
     guard let rect = selectedRect else { return }
     if RecordingDisplaySelectionLogic.shouldSaveLastArea(for: toolbarWindow?.captureMode ?? .area) {
       saveLastAreaRect(rect)
@@ -629,6 +635,7 @@ final class RecordingCoordinator: ObservableObject {
   }
 
   private func closePreRecordUI() {
+    liveUpdateCoalescer.invalidate()
     for overlay in regionOverlayWindows {
       overlay.close()
     }
@@ -890,6 +897,7 @@ final class RecordingCoordinator: ObservableObject {
 
   /// Switches the region overlays from selection chrome to the recording look.
   private func applyRecordingOverlayAppearance() {
+    liveUpdateCoalescer.invalidate()
     let dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea()
     let showAreaBorder = RecordingToolbarPreferences.showAreaBorder()
     for overlay in regionOverlayWindows {
@@ -1801,9 +1809,9 @@ extension RecordingCoordinator: RecordingRegionOverlayDelegate {
     restartSelection(for: .area)
   }
 
-  func overlay(_: RecordingRegionOverlayWindow, didMoveRegionTo rect: CGRect) {
-    // Lightweight path: update overlay visuals only, skip persistence + toolbar reposition
-    updateOverlayHighlightsOnly(rect)
+  func overlay(_ overlay: RecordingRegionOverlayWindow, didMoveRegionTo rect: CGRect) {
+    // Lightweight path, at most once per display frame: skips persistence
+    liveUpdateCoalescer.submit(rect, from: overlay.contentView)
   }
 
   func overlayDidFinishMoving(_: RecordingRegionOverlayWindow) {
@@ -1816,9 +1824,9 @@ extension RecordingCoordinator: RecordingRegionOverlayDelegate {
     updateSelectedRect(rect)
   }
 
-  func overlay(_: RecordingRegionOverlayWindow, didResizeRegionTo rect: CGRect) {
-    // Lightweight path: update overlay visuals only, skip persistence + toolbar reposition
-    updateOverlayHighlightsOnly(rect)
+  func overlay(_ overlay: RecordingRegionOverlayWindow, didResizeRegionTo rect: CGRect) {
+    // Lightweight path, at most once per display frame: skips persistence
+    liveUpdateCoalescer.submit(rect, from: overlay.contentView)
   }
 
   func overlayDidFinishResizing(_: RecordingRegionOverlayWindow) {
