@@ -336,6 +336,7 @@ final class AreaSelectionController: NSObject {
   /// Close every pooled window and re-prepare the pool from scratch. Each fresh panel gets a
   /// new WindowServer window record with clean `.canJoinAllSpaces` membership.
   private func rebuildWindowPool() {
+    let startedAt = CACurrentMediaTime()
     for (_, window) in windowPool {
       window.close()
     }
@@ -346,7 +347,10 @@ final class AreaSelectionController: NSObject {
       .debug,
       .capture,
       "Area selection window pool rebuilt after space churn",
-      context: ["poolSize": "\(windowPool.count)"]
+      context: [
+        "poolSize": "\(windowPool.count)",
+        "duration_ms": "\(Int((CACurrentMediaTime() - startedAt) * 1000))",
+      ]
     )
   }
 
