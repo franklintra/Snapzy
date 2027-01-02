@@ -685,7 +685,8 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
 
 
 
-  private func forceClose(perfInterval: Any? = nil) {
+  /// - Parameter revealsCard: false when the caller brings the Quick Access card back itself.
+  private func forceClose(perfInterval: Any? = nil, revealsCard: Bool = true) {
     // A provider (process, network) must not outlive its window.
     state.agent.stop()
     state.hasUnsavedChanges = false
@@ -697,7 +698,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     // Hide window instantly
     window.alphaValue = 0
 
-    if let itemId = quickAccessItemId {
+    if revealsCard, let itemId = quickAccessItemId {
       QuickAccessManager.shared.setWindowOpen(id: itemId, isOpen: false)
     }
 
@@ -938,23 +939,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
       QuickAccessManager.shared.markCloudStale(id: itemId)
     }
 
-    let capturedState = state
-    Task.detached(priority: .userInitiated) {
-      guard await AnnotateExporter.saveToFile(image: renderedImage, state: capturedState) else {
-        DiagnosticLogger.shared.log(
-          .error,
-          .annotate,
-          "Annotate drag success save failed",
-          context: ["fileName": sourceURL.lastPathComponent]
-        )
-        return
-      }
-      await Self.persistCommittedSessionOffMain(sessionSnapshot, for: sourceURL)
-      await PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
-        for: .screenshot,
-        url: sourceURL
-      )
-    }
+    Self.saveInBackground(renderedImage, to: sourceURL, sessionSnapshot: sessionSnapshot, recopiesToClipboard: true)
   }
 
   private func togglePin() {
@@ -1077,20 +1062,13 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         QuickAccessManager.shared.markCloudStale(id: itemId)
       }
 
-      // Close window instantly
-      let capturedState = state
-      forceClose()
-
-      // Save to disk in background
-      Task.detached(priority: .userInitiated) {
-        guard await AnnotateExporter.saveToFile(image: renderedImage, state: capturedState),
-              let sourceURL else { return }
-        await Self.persistCommittedSessionOffMain(sessionSnapshot, for: sourceURL)
-        await PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
-          for: .screenshot,
-          url: sourceURL
-        )
-      }
+      // Close window instantly, save to disk in background
+      closeAndSaveInBackground(
+        renderedImage,
+        to: sourceURL,
+        sessionSnapshot: sessionSnapshot,
+        recopiesToClipboard: true
+      )
     } else {
       performSaveAs()
     }
@@ -1245,14 +1223,95 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // Close instantly, save in background
-    let capturedState = state
-    let sourceURL = state.sourceURL
-    forceClose()
-    Task.detached(priority: .userInitiated) {
-      guard await AnnotateExporter.saveToFile(image: renderedImage, state: capturedState),
-            let sourceURL else { return }
-      await Self.persistCommittedSessionOffMain(sessionSnapshot, for: sourceURL)
+    closeAndSaveInBackground(
+      renderedImage,
+      to: state.sourceURL,
+      sessionSnapshot: sessionSnapshot,
+      recopiesToClipboard: false
+    )
+  }
+
+  // MARK: - Background Save
+
+  /// Closes the window at once and writes the file off the main thread. The Quick Access card
+  /// comes back when the file is written, so that no card action can use the pixels from before
+  /// the edit.
+  private func closeAndSaveInBackground(
+    _ renderedImage: NSImage?,
+    to sourceURL: URL?,
+    sessionSnapshot: AnnotationSessionData?,
+    recopiesToClipboard: Bool
+  ) {
+    guard let renderedImage, let sourceURL else {
+      forceClose()
+      return
     }
+
+    let itemId = quickAccessItemId
+    Self.saveInBackground(
+      renderedImage,
+      to: sourceURL,
+      sessionSnapshot: sessionSnapshot,
+      recopiesToClipboard: recopiesToClipboard
+    ) {
+      // Skip when the item was opened again meanwhile.
+      guard let itemId, !AnnotateManager.shared.isOpen(for: itemId) else { return }
+      QuickAccessManager.shared.setWindowOpen(id: itemId, isOpen: false)
+    }
+
+    let staysOnScreen = isQuickAccessItemOnScreen
+    forceClose(revealsCard: false)
+    if staysOnScreen {
+      // The item can be used right now: let the window disappear, then wait for the file.
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+          BackgroundFileWriter.shared.waitForPendingWrites()
+        }
+      }
+    }
+  }
+
+  /// True when the edited capture stays reachable while its editor is open: it is pinned, or
+  /// cards are not hidden for open windows.
+  private var isQuickAccessItemOnScreen: Bool {
+    let manager = QuickAccessManager.shared
+    guard let quickAccessItemId,
+          let item = manager.items.first(where: { $0.id == quickAccessItemId }) else { return false }
+    return item.isPinned || item.isShownInPanel(hideCardWhenWindowOpen: manager.hideCardWhenWindowOpen)
+  }
+
+  /// Encodes and writes the file on the background writer, then updates history and persists the
+  /// editable session. `onFinished` runs on main as soon as the write ends, also when it failed.
+  private static func saveInBackground(
+    _ renderedImage: NSImage,
+    to sourceURL: URL,
+    sessionSnapshot: AnnotationSessionData?,
+    recopiesToClipboard: Bool,
+    onFinished: @escaping @MainActor () -> Void = {}
+  ) {
+    let access = SandboxFileAccessManager.shared.beginAccessingURL(sourceURL.deletingLastPathComponent())
+    BackgroundFileWriter.shared.enqueue(
+      write: {
+        defer { access.stop() }
+        return AnnotateExporter.encodeAndWrite(renderedImage, to: sourceURL)
+      },
+      completion: { didWrite in
+        if didWrite {
+          CaptureHistoryStore.shared.markFileChanged(at: sourceURL)
+        }
+        onFinished()
+        guard didWrite else { return }
+        Task.detached(priority: .userInitiated) {
+          await Self.persistCommittedSessionOffMain(sessionSnapshot, for: sourceURL)
+          if recopiesToClipboard {
+            await PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
+              for: .screenshot,
+              url: sourceURL
+            )
+          }
+        }
+      }
+    )
   }
 
   // MARK: - Cloud Overwrite

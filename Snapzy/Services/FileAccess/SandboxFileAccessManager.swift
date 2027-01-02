@@ -327,6 +327,9 @@ final class SandboxFileAccessManager {
   }
 
   func beginAccessingURL(_ targetURL: URL) -> ScopedAccess {
+    // An editor save may still be encoding: never hand out the pixels from before it.
+    BackgroundFileWriter.shared.waitForPendingWrites()
+
     let scopeURL = resolveURLForScopedAccess(targetURL)
     var accessURL = scopeURL
     var didStartAccessing = scopeURL.startAccessingSecurityScopedResource()

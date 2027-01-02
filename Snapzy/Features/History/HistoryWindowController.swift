@@ -112,6 +112,7 @@ final class HistoryWindowController {
   }
 
   func copyToClipboard(_ records: [CaptureHistoryRecord]) {
+    BackgroundFileWriter.shared.waitForPendingWrites()
     let existingRecords = records.filter(\.fileExists)
     guard !existingRecords.isEmpty else {
       DiagnosticLogger.shared.log(

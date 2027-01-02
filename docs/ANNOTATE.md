@@ -32,7 +32,9 @@ flowchart TD
 
 ### Save-and-close ordering (perf)
 
-⌘S/close-with-save is ordered so the Quick Access card reappears with an unblocked main thread:
+⌘S, copy&close and a successful drag-to-app render on main, close the window, then encode and write the file through `BackgroundFileWriter` (one serial background queue, so the last save wins). Until the write lands, the file holds the pixels from before the edit, so the card comes back only after it, `SandboxFileAccessManager.beginAccessingURL` and History copy wait for it, and so does quitting. Pinned items and always-visible cards block the main thread until the file is written.
+
+Close-with-save is ordered so the Quick Access card reappears with an unblocked main thread:
 
 1. `markAsSaved` + session cache + `state.makeRenderSnapshot()` — freezes every render input into a value-type `AnnotateRenderSnapshot` (warms lazy embedded-CGImage caches, pre-resolves main-bound wallpaper/blur images).
 2. Instant anti-flash thumbnail: `cacheDisplay` of the canvas region (`DrawingCanvasNSView`, no toolbar/sidebar chrome) downscaled to 200px — set on the card immediately; the pin window is NOT updated with it.
