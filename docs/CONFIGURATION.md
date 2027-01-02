@@ -498,9 +498,12 @@ log section.
   during rapid repeated captures; the postponed sync runs once the flow settles
   (and `flushPendingSync` still covers app termination).
 - Each sync records the app's persistent defaults (minus its own
-  `configuration.lastAppliedSignature` bookkeeping key). A debounced
+  `configuration.lastAppliedSignature` bookkeeping key and the last capture and
+  recording areas, which every capture writes and the file never contains). So
+  does a check that finds the exported settings unchanged. A debounced
   defaults-change sync is skipped before exporting when no stored default
-  changed since then, so the signature write a sync makes can never re-trigger
+  changed since then, so a capture costs no export on the main thread, and the
+  signature write a sync makes can never re-trigger
   it (issue #867: an export that differed run to run made it sync every ~2s
   while idle).
 - The export must be deterministic: embedded automation JSON is written with

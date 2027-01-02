@@ -112,6 +112,23 @@ final class AnnotateExporter {
     }
   }
 
+  /// Encodes `image` in the format of `url` and replaces the file. Synchronous and free of
+  /// main-thread work, so `BackgroundFileWriter` can run it. The caller holds the scoped access
+  /// and updates the history record.
+  nonisolated static func encodeAndWrite(_ image: NSImage, to url: URL) -> Bool {
+    DiagnosticLogger.shared.log(.info, .annotate, "Background save", context: ["file": url.lastPathComponent])
+
+    guard let data = imageData(from: image, for: url.pathExtension) else { return false }
+
+    do {
+      try data.write(to: url, options: .atomic)
+      return true
+    } catch {
+      DiagnosticLogger.shared.logError(.annotate, error, "Background save failed")
+      return false
+    }
+  }
+
   static func copyToClipboard(state: AnnotateState) {
     DiagnosticLogger.shared.log(.info, .annotate, "Copy to clipboard", context: ["annotations": "\(state.annotations.count)"])
     guard let image = renderFinalImage(state: state) else {

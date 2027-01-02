@@ -127,6 +127,7 @@ final class AppCoordinator {
   }
 
   func applicationWillTerminate() {
+    BackgroundFileWriter.shared.finishPendingWrites()
     AutomationRunLog.shared.flush()
     flushConfigurationSyncBeforeTermination()
     CLIServer.shared.shutdown()

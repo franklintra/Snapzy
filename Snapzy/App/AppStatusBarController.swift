@@ -400,10 +400,15 @@ final class AppStatusBarController: ObservableObject {
     guard let button = statusItem?.button else { return }
     // When the hover bar is hidden during recording, the menu bar item becomes the stop
     // control and shows a distinct stop glyph (macOS ⌘⇧5 parity). Otherwise use the app icon.
-    button.image = isMenuBarActingAsStopControl ? (recordingStopImage ?? idleStatusImage) : idleStatusImage
-    button.contentTintColor = isShowingCLIActivity ? .controlAccentColor : nil
-    button.attributedTitle = statusItemAttributedTitle(for: recorder.state)
-    button.toolTip = statusItemTooltip(for: recorder.state)
+    let image = isMenuBarActingAsStopControl ? (recordingStopImage ?? idleStatusImage) : idleStatusImage
+    let tintColor: NSColor? = isShowingCLIActivity ? .controlAccentColor : nil
+    let title = statusItemAttributedTitle(for: recorder.state)
+    let toolTip = statusItemTooltip(for: recorder.state)
+    // Every UserDefaults write in the app lands here, and each assignment redraws the menu bar item.
+    if button.image !== image { button.image = image }
+    if button.contentTintColor != tintColor { button.contentTintColor = tintColor }
+    if button.attributedTitle != title { button.attributedTitle = title }
+    if button.toolTip != toolTip { button.toolTip = toolTip }
   }
 
   /// Pure decision for the menu bar title text. Empty when the time display is off or there is

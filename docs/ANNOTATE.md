@@ -32,7 +32,9 @@ flowchart TD
 
 ### Save-and-close ordering (perf)
 
-⌘S/close-with-save is ordered so the Quick Access card reappears with an unblocked main thread:
+⌘S, copy&close and a successful drag-to-app render on main, close the window, then encode and write the file through `BackgroundFileWriter` (one serial background queue, so the last save wins). Until the write lands, the file holds the pixels from before the edit, so the card comes back only after it, `SandboxFileAccessManager.beginAccessingURL` and History copy wait for it, and so does quitting. Pinned items and always-visible cards block the main thread until the file is written.
+
+Close-with-save is ordered so the Quick Access card reappears with an unblocked main thread:
 
 1. `markAsSaved` + session cache + `state.makeRenderSnapshot()` — freezes every render input into a value-type `AnnotateRenderSnapshot` (warms lazy embedded-CGImage caches, pre-resolves main-bound wallpaper/blur images).
 2. Instant anti-flash thumbnail: `cacheDisplay` of the canvas region (`DrawingCanvasNSView`, no toolbar/sidebar chrome) downscaled to 200px — set on the card immediately; the pin window is NOT updated with it.
@@ -259,7 +261,7 @@ source image.
 ## Drag-to-App
 
 - `AnnotateDragHandleView` + `DragHandleNSView`: lazy `NSFilePromiseProvider` (`AnnotateDragFilePromiseProvider`) + guaranteed rendered file-URL fallback staged under `Captures/AnnotateDrag/` so file-url-only targets accept the first drag.
-- `DragFallbackSignature` invalidates/renders the staged fallback when editor state changes.
+- `DragFallbackSignature` invalidates the staged fallback when editor state changes. The new one is rendered from an `AnnotateRenderSnapshot` and encoded off-main, 300 ms after the last edit, one render at a time; a stale result is dropped. A drag that starts earlier renders its own file synchronously, so it never carries old pixels.
 - Completion policy: `annotate.closeAfterDrag` (default true — saves edits, dismisses QA card) and `annotate.bringForwardAfterDrag` (default false — reactivate preserved editor).
 
 ## Bottom Bar

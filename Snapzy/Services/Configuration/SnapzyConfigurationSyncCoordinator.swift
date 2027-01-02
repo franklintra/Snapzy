@@ -47,7 +47,7 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
   private var activeSyncCount = 0
   private var needsFollowUpSync = false
   private var lastAttemptedSettingsSignature: String?
-  /// The app's stored defaults as the latest sync read them; see `defaultsUnchangedSinceLastSync`.
+  /// Stored defaults known to match the latest sync; see `isUnchangedSinceLastSync`.
   private var lastSyncedDefaultsSnapshot: NSDictionary?
   private var nextSyncSequence = 0
   private var latestStatusSequence = 0
@@ -114,14 +114,17 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
     self.defaultsSnapshot = defaultsSnapshot
   }
 
-  /// Defaults the sync writes for its own bookkeeping. A change to these alone
-  /// never means the settings changed.
-  static let syncBookkeepingDefaultsKeys: Set<String> = [
+  /// Defaults the sync writes for its own bookkeeping, and runtime state that
+  /// every capture or recording writes and config.toml never contains. A change
+  /// to these alone never means the settings changed.
+  static let syncIgnoredDefaultsKeys: Set<String> = [
     PreferencesKeys.configurationLastAppliedSignature,
+    PreferencesKeys.screenshotLastAreaRect,
+    PreferencesKeys.recordingLastAreaRect,
   ]
 
-  /// The app's persistent defaults without the sync's own bookkeeping keys, or
-  /// `nil` when the domain can't be read.
+  /// The app's persistent defaults without `syncIgnoredDefaultsKeys`, or `nil`
+  /// when the domain can't be read.
   static func persistentDefaultsSnapshot(
     defaults: UserDefaults = .standard,
     domainName: String? = Bundle.main.bundleIdentifier
@@ -129,7 +132,7 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
     guard let domainName, var values = defaults.persistentDomain(forName: domainName) else {
       return nil
     }
-    for key in syncBookkeepingDefaultsKeys {
+    for key in syncIgnoredDefaultsKeys {
       values.removeValue(forKey: key)
     }
     return values as NSDictionary
@@ -196,7 +199,8 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
       // differs run to run re-triggers itself forever (issue #867: a write
       // every ~2s while idle, each with two main-thread exports and a
       // synchronous SMAppService query).
-      if reason == .defaultsChanged, self.defaultsUnchangedSinceLastSync() {
+      let defaultsBeforeExport = reason == .defaultsChanged ? self.defaultsSnapshot() : nil
+      if reason == .defaultsChanged, self.isUnchangedSinceLastSync(defaultsBeforeExport) {
         if self.status == .scheduled {
           self.status = .idle
         }
@@ -209,6 +213,9 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
       if reason == .defaultsChanged,
          let lastAttemptedSettingsSignature = self.lastAttemptedSettingsSignature,
          self.currentSettingsSignature() == lastAttemptedSettingsSignature {
+        // These defaults export to the same settings: don't export them again
+        // for the next unrelated notification.
+        self.lastSyncedDefaultsSnapshot = defaultsBeforeExport
         if self.status == .scheduled {
           self.status = .idle
         }
@@ -326,8 +333,8 @@ final class SnapzyConfigurationSyncCoordinator: ObservableObject {
     return false
   }
 
-  private func defaultsUnchangedSinceLastSync() -> Bool {
-    guard let lastSyncedDefaultsSnapshot, let current = defaultsSnapshot() else { return false }
+  private func isUnchangedSinceLastSync(_ current: NSDictionary?) -> Bool {
+    guard let lastSyncedDefaultsSnapshot, let current else { return false }
     return current.isEqual(lastSyncedDefaultsSnapshot)
   }
 
