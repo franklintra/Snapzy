@@ -69,7 +69,8 @@ final class ScrollingCaptureHUDWindow: NSPanel {
       .dropFirst()
       .sink { [weak self] _ in
         DispatchQueue.main.async {
-          guard let self else { return }
+          // After close(), a late update would start a display link that nothing stops.
+          guard let self, self.layoutObservation != nil else { return }
           self.lastMeasuredPhase = nil
           self.layoutCoalescer.schedule(from: self.contentView)
         }
